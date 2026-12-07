@@ -1,120 +1,129 @@
 # Architecture
 
-Status: planned architecture only. Phase names, data models and transitions below are **proposals** requiring joint review (P05/O14). They express the established rules without selecting exact Zama APIs, Solidity signatures, storage layout or dependency versions.
+Status: approved gameplay semantics and Solidity/FHE architecture; implementation is still future work. Only the Phase 2A frontend scaffold/temporary page exists. Exact ABI, event payloads, encrypted types and decryption/recovery mechanisms remain joint O14 design. Current task is documentation only.
 
-## Authority and development boundaries
+## Authority and team boundaries
 
-Developer A builds a local TypeScript reference engine and the frontend in `frontend/`. Developer B builds contracts and FHE integration in `contracts/`. Both agree on the public read model, permitted private views, action lifecycle and interface. Do not modify the other workspace without approval.
+**Solidity with Zama FHE is the sole authoritative game engine**, locally tested and later deployed to Ethereum Sepolia. Do not build a complete TypeScript game engine or port duplicate rules later. The contract decides legality, slots/ownership, phases/clocks, verified discards, snapshots, scores and rankings. Frontend hints, animations, countdowns and optimistic state do not authorize a transition.
 
-The local engine helps validate rules and develop UI against a mock adapter. It may internally hold plaintext test fixtures, but each player-facing mock projection exposes only that player's authorized information. It is not cryptographically secure. A shared browser process cannot provide real adversarial multiplayer confidentiality.
+A owns rules, frontend/UI/UX, mock states/adapters and gameplay testing. B owns Solidity logic, FHE/randomness, decryption permissions, contract security/deployment and confidential token integration. A also owns token frontend components. Both agree on interfaces, game phases, events and models before extensive dependent implementation and integrate each available contract feature progressively. Do not modify the other workspace without approval.
 
-In the final product, the Sepolia contract alone decides legal actions, ownership, slot occupancy, turn order, deadlines, discards, CABO state and outcomes. The frontend renders confirmed state and requests actions. It may validate inputs for UX but cannot override contract decisions or run a conflicting authoritative engine.
+TypeScript supports components, shared/view models, UI state, contract interactions, prepared mock snapshots and test harnesses. A mock may select scripted fixtures or pending/error states, not execute a complete second rules engine or author live outcomes. Player projections expose only permitted values; plaintext fixtures are not cryptographic security.
 
-## Planned stack and repository boundaries
+## Stack and development flow
 
-| Concern | Planned location / tools |
+| Concern | Planned tools / boundary |
 | --- | --- |
-| Local reference engine, adapters, UI | `frontend/`; TypeScript, Next.js, React, Tailwind CSS |
-| Wallet and reads/writes | Wagmi, Viem, RainbowKit, MetaMask-compatible testnet wallets |
-| Private decryption integration | Zama Relayer SDK; Developer B leads integration with A |
-| Contracts and tests | `contracts/`; Solidity, Hardhat, Zama FHEVM |
-| Authoritative network | Ethereum Sepolia |
-| Frontend hosting | Vercel |
-| Specifications | `docs/` |
+| UI/shared models/mock states | `frontend/`; Next.js, React, TypeScript, Tailwind CSS |
+| Contract interaction | Wagmi, Viem, RainbowKit, compatible testnet wallet |
+| FHE/private results | Zama FHEVM and Relayer SDK; exact versions/APIs to verify |
+| Authoritative engine | `contracts/`; Solidity, Hardhat; TypeScript may drive tests of Solidity |
+| Included standalone token feature | Sepolia ERC-7984 mock cUSDT; confidential balance displays and transfers |
+| Network/hosting | Ethereum Sepolia / Vercel; no deployment performed |
 
-Versions are intentionally unselected. Verify compatibility using [official Zama documentation](https://docs.zama.org/protocol) before implementation. No backend or database is required initially. Any future indexing or relay service needs a concrete reason and must not become an alternate authority or hold unauthorized plaintext.
+Frontend versions are already pinned. Blockchain/FHE/token versions remain unselected; verify against [Zama documentation](https://docs.zama.org/protocol) and [ERC-7984](https://eips.ethereum.org/EIPS/eip-7984) before later implementation. No backend/database is initially required without a clear need.
 
 ```mermaid
 flowchart LR
-    UI[React game table] --> Adapter[Shared game adapter boundary]
-    Adapter --> Mock[Mock adapter]
-    Mock --> Local[Local TypeScript reference engine]
+    UI[Game UI] --> Adapter[Game adapter]
+    Adapter --> Mock[Prepared mock scenarios]
     Adapter --> Chain[Blockchain adapter]
-    Chain --> Wallet[Wallet signing and Viem or Wagmi]
-    Wallet --> Contract[Authoritative Sepolia game contract]
-    Chain --> Relayer[Zama relayer and authorized decryption flow]
-    Contract --> FHE[Zama encrypted computation and access control]
-    Relayer --> Private[Viewer-specific private results]
-    Private --> UI
-    Contract --> Public[Confirmed public read model]
+    Chain --> Wallet[Wallet and contract interactions]
+    Wallet --> Game[Authoritative Sepolia Solidity game]
+    Game --> FHE[Zama encrypted computation and ACLs]
+    Chain --> Relayer[Authorized private decryption]
+    Relayer --> UI
+    Game --> Public[Confirmed public projection]
     Public --> UI
+    TokenUI[Separate mock cUSDT components] --> TokenAdapter[Separate token adapter]
+    TokenAdapter --> Token[Sepolia ERC-7984 mock token]
 ```
 
-The mock and blockchain paths are development alternatives behind one boundary. The local engine is not consulted to settle on-chain actions.
+No game transition depends on token balances/transfers. Token callbacks/results must not mutate game entry, scores or rankings. Mock scenarios stay separate from real sessions. Local contract tests exercise the actual Solidity engine; simulated FHE alone does not prove real selective decryption security. Validate supported local tooling early, then real flows on Sepolia.
 
-## Proposed state and identity model
+## State and public/private boundaries
 
-| State category | Examples | Visibility / constraints |
-| --- | --- | --- |
-| Game metadata | Game ID, seats/wallets, active seat, phase, deadlines, turn/action sequence | Public |
-| Slot topology | Stable slot IDs, occupied/empty flags, card count | Public; no compaction; operational bounds O07 |
-| Hidden card instances | Encrypted identity, contract computation access, selective viewer permissions | Encrypted; owner alone has no viewing entitlement |
-| Temporary draw | Encrypted card reference, owner/action context, pending decision | Plaintext private to active player; lifecycle metadata may be public |
-| Discard | Verified public identity, current target reference/version | Public only after proof-verified publication |
-| Power context | Power eligibility, chosen targets, Queen pair, completion status | Public metadata must not include unauthorized peek values; exact target disclosure to review |
-| Pending requests | Request/action ID, expected handles, context, deadline/status | Metadata only; bind responses to the intended action |
-| CABO and final turns | Caller, final-turn roster/progress | Public; caller excluded from further turns |
-| Results | Remaining final cards, signed totals, rankings | Public after final window and verified reveal; tie convention O06 |
+| State | Required meaning / visibility |
+| --- | --- |
+| Game/seat/turn | Public ID, 2–4 players, cyclic seat order, active player, phase, deadlines and readiness |
+| Slots/card instances | Public occupancy/counts and stable references; distinct instances for identical identities; penalties refill holes before appending |
+| Hidden identities | Encrypted; retained contract access, explicit rule-authorized viewer permissions; owner has no blanket access |
+| Initial peek | Simultaneous 15-second phase; only bottom two per viewer; Ready flags/expiry end it, UI hides faces without erasing knowledge/permissions |
+| Clock context | Configured budget, saved remaining time, valid pending request and bounded recovery; exact storage/verification O04/O14 |
+| Discard | Verified public identity plus monotonically increasing version; requests name expected version |
+| Pending snap | Snapper, selected occupied instance/destination, target version, request/result context and source window; other snaps blocked |
+| Transfer | `AWAITING_SNAP_TRANSFER`, reserved opponent hole, snapper, extra 10-second selection deadline and saved enclosing snap budget |
+| Powers | Eligible drawn-discard power and bound target/pair; private values never in public events |
+| CABO | Caller and exactly one remaining final turn per other player; caller may snap but never turn again |
+| Final reveal | Frozen remaining-card snapshot, verified/unresolved results and one-shot finalization; retries preserve verified results |
+| Results | Public final identities, signed totals, competition ranks/shared winners; no CABO advantage |
+| Token | Separate test-only encrypted balance/transfer state; never a gameplay prerequisite or outcome |
 
-Use distinct conceptual `CardInstanceId`, `SlotId`, `GameId` and `ActionId`. Infinite sampling can produce identical identities, so rank/suit cannot identify a unique card occurrence. Exact encodings, suit ordering and ID generation are O14. Slot IDs remain stable across removals; a swapped or transferred card moves between references without automatically changing viewing permissions.
+IDs/encodings, typed models and storage layout remain O14. Public handles/movements may permit tracking. Swaps/transfers change ownership without new viewing access. Penalties remain unseen; hole refill must not display the previous occupant's cached plaintext as the new card.
 
-Public encrypted handles and movement metadata may enable tracking even without plaintext leakage. A known handle moving into another hand can preserve actionable knowledge. Evaluate this under O14 and the security review; do not assume encryption conceals all relationships.
+## Approved semantic state machine
 
-## Information flows
-
-1. **Setup:** join seats, start, create four encrypted cards per player, establish contract computation access, select a random starter, authorize only bottom-two initial peeks. Initial-peek deadlines and transition are O12.
-2. **Draw:** contract validates turn and samples an encrypted identity; only active player is authorized to privately view that draw. The adapter reflects transaction and private-decryption progress separately.
-3. **Discard or replacement:** request the intended public reveal for the drawn/displaced card. Verify the public result against the intended encrypted card and action before accepting the new top discard. Pending state prevents reuse or removal races.
-4. **Power:** authorize the specified private peek, or move two card references without granting new access for a blind swap. Queen binds a subsequent optional swap to the same peeked pair.
-5. **Snap:** validate eligibility, current target and selected occupied instance. Compare encrypted rank with the verified target rank. Resolve the encrypted comparison through a documented, proof-verified path before applying the appropriate transfer/penalty outcome. Verify the thrown card's public identity before updating the target.
-6. **Endgame:** track one final turn for each noncaller; finish the last normal snap stage, then run the separate final window. After closure, verify remaining card reveals, compute signed scores and rank using the approved convention.
-
-Contract-side encrypted computation and proof-verified publication are distinct operations. An encrypted boolean cannot drive an ordinary Solidity `if` as though it were plaintext. Exact comparison and public-decryption mechanisms must be verified during the FHE proof of concept.
-
-## Proposed state machine
+Labels express required stages; exact Solidity enum encoding and completion functions remain draft. `AWAITING_SNAP_TRANSFER` is a required intermediate phase. The resume choice below is a routing marker, not a required additional contract phase.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Lobby
-    Lobby --> InitialPeek: Start and encrypted setup
-    InitialPeek --> AwaitDraw: Initial peek completion policy TBD
-    AwaitDraw --> AwaitDecision: Draw
-    AwaitDecision --> PendingDisclosure: Discard or replace
-    PendingDisclosure --> Power: Verified discard with eligible power
-    PendingDisclosure --> NormalSnap: Verified discard without power
-    Power --> NormalSnap: Power resolves or is skipped
-    NormalSnap --> AwaitDraw: Turn finishes and another turn remains
-    NormalSnap --> FinalSnap: Last noncaller final turn completes
-    FinalSnap --> FinalReveal: Separate final window closes
-    FinalReveal --> Finished: All required reveals verified and scored
-    Finished --> [*]
+    [*] --> LOBBY
+    LOBBY --> INITIAL_PEEK: Deal encrypted cards and choose uniform starter
+    INITIAL_PEEK --> AWAITING_DRAW: All Ready or initial peek expires
+    AWAITING_DRAW --> AWAITING_DECISION: Private draw
+    AWAITING_DECISION --> PENDING_DISCLOSURE: Discard or replace
+    PENDING_DISCLOSURE --> CARD_POWER: Verified direct discard with power
+    PENDING_DISCLOSURE --> NORMAL_SNAP: Verified discard without eligible power
+    CARD_POWER --> NORMAL_SNAP: Use or skip power
+    NORMAL_SNAP --> SNAP_VALIDATION: Admit valid current-version request
+    FINAL_SNAP --> SNAP_VALIDATION: Admit valid current-version request
+    SNAP_VALIDATION --> AWAITING_SNAP_TRANSFER: Correct opponent snap and verified throw
+    SNAP_VALIDATION --> ResumeSnap: Own snap or incorrect opponent snap resolved
+    AWAITING_SNAP_TRANSFER --> ResumeSnap: Chosen source or random timeout transfer
+    state ResumeSnap <<choice>>
+    ResumeSnap --> NORMAL_SNAP: Resume saved normal budget
+    ResumeSnap --> FINAL_SNAP: Resume saved final budget
+    NORMAL_SNAP --> CABO_DECISION: Window completes and no pending action
+    CABO_DECISION --> AWAITING_DRAW: Call or continue and another turn remains
+    CABO_DECISION --> FINAL_SNAP: Last noncaller final turn completes
+    FINAL_SNAP --> FINAL_REVEAL: Window closes and pending gameplay resolved
+    FINAL_REVEAL --> FINAL_REVEAL: Retry unresolved results only
+    FINAL_REVEAL --> FINISHED: All proofs verified and results committed once
+    FINISHED --> [*]
 ```
 
-This is a conceptual happy path, not an executable transition specification. CABO is a once-only state flag and final-turn schedule change; its precise call point is O03, so the diagram intentionally does not place a CABO edge. Final-turn actions use the same turn phases. Peek/snap requests may require additional pending substates. Any request-completion mechanism or public-proof submission entrypoint is part of O14, not an implemented interface.
+CABO is callable only in the post-normal-snap `CABO_DECISION` stage, once, by the active player. It changes the final-turn schedule. Normal final turns use the same action/power/snap stages; no second CABO call is possible. Exact continue-only/expiry routing and no-draw AFK branches remain T02, so the diagram does not invent their timeout edges.
 
-Timeout recovery must support the agreed no-draw skip, undecided-draw discard, unused-power skip and expired-window closure without forfeiture. It can bypass parts of the happy path, but cannot bypass proof verification or duplicate-removal checks. O04/O10 must define exact pending-request and clock transitions before this machine is finalized. A block timestamp reaching a deadline only enables a transition; a transaction must execute it.
+## Clock and asynchronous request lifecycle
 
-## Frontend adapter approach
+Standard budgets: initial peek 15 seconds; action/draw/power together at most 40; normal snaps 15; CABO/continue 5; transfer selection additional 10; separate final snaps 60. Early action/power completion starts the normal snap budget immediately. All durations configurable; accelerated demo values remain open. Base turn maximum 60 excludes approved pauses and transfer windows.
 
-Proposed adapter responsibilities:
+A valid pending decryption pauses its relevant clock and completion resumes saved remaining time. Transfer selection pauses the enclosing normal/final snap clock, not its own separate selection budget. Nested valid decryption pauses must not double-count elapsed time or restart budgets. Only the secure contract-recognized request/completion mechanism may control this; a client promise or private SDK callback is not automatically proof to the contract.
 
-- Read public game state and project a viewer's authorized private knowledge separately.
-- Submit actions using game, turn, slot, instance and target context as agreed in O14.
-- Expose distinct states for wallet approval, submitted transaction, confirmed/reverted transaction, awaiting decryption, proof completion and recovered failure.
-- Refresh confirmed state after receipts/events, reconnects and wallet/network changes. Events assist synchronization; authoritative reads confirm it.
-- Preserve empty slots and expanded hands, pending overlays, remaining clocks and current verified snap target.
-- Keep old private results associated with the original instance/request, never with a slot now containing a different card. Previously learned information may remain, but it cannot be mistaken for permission to view the replacement.
+B must specify secure evidence, request IDs and bounded recovery; its duration follows Sepolia latency tests. Recovery-exhaustion outcome and races/late proofs remain O04/T01. Any account can submit valid timeout resolution after the applicable deadline; contract checks phase, eligibility and legitimate pause/recovery state. No automatic scheduler execution is assumed.
 
-The exact adapter method names are not finalized. Shared fixtures should exercise mock and chain projections against the same rules. Mock identities and plaintext test fixtures must never be presented as live cryptographic protection.
+## Snap processing and publication
 
-## UI requirements
+1. Check window, expected discard version, target occupancy/instance and nonempty snapper hand for an opponent snap. Invalid/stale requests reject without state change or gameplay penalty.
+2. Admit one request in accepted transaction order, blocking other snaps during validation. Bind proof/result context to its game/turn/action/handle/version.
+3. Compare encrypted rank through a verified resolution path; verify public throw identity before publishing a new target/version. An encrypted boolean is not a Solidity boolean.
+4. Correct own snap removes source; wrong snap removes throw and adds two unseen independent penalties. Wrong opponent snap leaves its destination empty and never enters transfer.
+5. Correct opponent snap discards the opponent card, reserves its hole and enters `AWAITING_SNAP_TRANSFER`. Source selection occurs afterward, from an occupied snapper slot. Give 10 seconds; on expiry any valid timeout submitter triggers random occupied-card selection. Transfer grants no new recipient access, leaves source empty and resumes remaining snap time.
 
-Proposed screens: landing page, how-to-play tutorial, lobby, create/join room, multiplayer table, card-action overlays, and final results/rankings. The interface must handle different player perspectives, hidden/visible cards, stable holes, expanded hands, turn timers, draw/discard/replace, peek/swap, snapping, CABO, pending transactions, pending decryption, clear errors, reconnection and state restoration.
+Multi-transaction pending states require secure reservations/idempotence, not a claim the entire snap-plus-transfer is one atomic transaction. Penalties fill holes first; deterministic hole ordering still awaits confirmation. Exact random timeout selector and uniform starter/sampling implementations remain technical work.
 
-Dark green, navy and gold, a premium table feel, smooth card motion and visible confidentiality indicators are proposed only (P04/O13). Animation must follow confirmed or clearly pending action states. It must not reveal unauthorized card faces or show a pending discard as a valid snap target.
+## Frontend integration and UI
 
-## Integration gates
+Required screens remain landing/tutorial/lobby/create-join/table/overlays/results. Add initial Ready/peek countdown, 40/15/5 phase timers, validation/transfer overlays with ten-second selection, paused/recovery indicators, discard versions/stale errors, shared ranks and partial-final-reveal progress. Preserve stable slots, expandable hands and per-viewer knowledge. Show clear pending/rejected transaction and pending decryption states, refresh confirmed state and restore on reconnect/account changes.
 
-Before replacing a mock path, both developers approve its models, phases, signatures, failure behavior, public events and private-result handling. Test with multiple wallets including a deliberately unauthorized one. Include stale state, reverted transactions, lost connections, delayed proofs and timeouts. Signed scoring must support -2 Kings and negative totals. Practical limits must accommodate the agreed rules or receive explicit approval for a rule change.
+Mock fixtures may illustrate these states without a general engine. Key private results by card instance/request/viewer rather than a slot that can change occupant. Token balance/transfer components are a separate testnet section with clear mock labeling; no token action appears as a game entry requirement. Final visual design remains O13.
 
-There are no stakes, token balances, escrow states or payout flows in this architecture. The optional mock-token demonstration (O11) would be isolated from game state and outcomes.
+## Standalone mock cUSDT feature — revised O11
+
+Include ERC-7984 mock cUSDT on Ethereum Sepolia with confidential balance displays and standalone transfers. B handles confidential token integration; A its components. It is included project scope, independent of free gameplay. Sepolia ETH pays gas; no wagering, entry fees, staking, escrow or game-outcome token payouts. No mainnet tokens or real funds.
+
+No address is selected or fabricated. Verify network, supported implementation, mock supply/access and permissions before integration; token APIs/flows remain joint technical design under O11/O14/T03. No game contract token prerequisite, outcome hook or payout flow is authorized.
+
+## Remaining gates
+
+Use the [blocker matrix](DECISIONS.md#implementation-blocker-matrix): secure pauses/recovery, max hand strategy, uniform sampling/retry exhaustion, random selectors, deterministic hole order, demo values, final-reveal batching, token configuration and exact shared interfaces. Gameplay policies are finalized; do not relabel them as unresolved. Confidentiality, proof verification, stale/invalid rejection, no duplicate removal and competition scoring remain mandatory acceptance conditions.
