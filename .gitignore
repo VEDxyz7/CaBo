@@ -1,0 +1,62 @@
+# Node.js and package-manager caches
+node_modules/
+.npm/
+.yarn/cache/
+.yarn/unplugged/
+.pnpm-store/
+*.tsbuildinfo
+
+# Next.js, frontend builds and hosting metadata
+.next/
+out/
+dist/
+build/
+.vercel/
+
+# Hardhat artifacts, caches, generated bindings and local deployment data
+artifacts/
+cache/
+typechain/
+typechain-types/
+ignition/deployments/
+
+# Environment files: commit only reviewed, placeholder-only examples
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Coverage and test output
+coverage/
+coverage.json
+.nyc_output/
+test-results/
+playwright-report/
+
+# Logs, OS and editor temporary files
+*.log
+.DS_Store
+._*
+Thumbs.db
+Desktop.ini
+*~
+*.swp
+*.swo
+
+# Private keys and credentials; never place live secrets in the repository
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+keystore/
+keystores/
+private-keys/
+secrets/
+credentials/
+credentials.json
+service-account*.json
+wallet.json
+mnemonic.txt
+seed-phrase.txt
+.aws/
