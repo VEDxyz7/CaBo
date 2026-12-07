@@ -1,26 +1,36 @@
 # CABO game rules
 
-Status: documentation specification; no game implementation exists. This document is the canonical gameplay reference. [DECISIONS.md](DECISIONS.md) distinguishes agreed revisions, proposals and unresolved details. An open detail must not be silently resolved in code.
+Status: approved gameplay specification; no game implementation exists. This is the canonical rules reference. Latest user approvals supersede conflicting proposals. [DECISIONS.md](DECISIONS.md) separates finalized behavior from technical remainders. Solidity with Zama FHE is the sole engine; TypeScript mocks are fixtures, not a complete off-chain engine.
 
-## 1. Objective and setup — established rules
+## 1. Objective, players and setup
 
-Finish with the lowest total value of cards remaining in your hand. An empty hand scores zero. Negative totals are valid.
+Finish with the lowest signed remaining-hand total. An empty hand scores zero; negative totals are valid. Equal scores share standard competition ranks (1, 1, 3, 4). Multiple players may win. The CABO caller receives no advantage or tiebreaker.
 
-- At least two players are required. There is no fixed maximum player count at the rules level; the recommended initial MVP supports two to four. Practical contract limits are open (O07).
-- Each player receives four face-down cards in a 2×2 grid. Each privately peeks at their bottom two cards only; they then turn face down again. The exact initial-peek timing and first-turn transition are open (O12).
-- Choose the starting player randomly. Subsequent turns follow a fixed cyclic seat order, subject to the CABO caller receiving no more turns.
-- The discard pile is initially empty. No snap is permitted without a valid discard target.
-- There is no fixed maximum hand size at the rules level. Penalties can expand hands beyond four cards.
+- MVP minimum players: 2; maximum: 4.
+- Starting hand: four face-down cards in a 2×2 grid. Minimum hand size: zero.
+- Maximum hand size remains a technical discussion, not an approved cap. Never silently cap hands or drop penalties that exceed a cap.
+- Select the starter uniformly among participants using verifiable on-chain randomness. The room creator cannot choose. Subsequent turns follow fixed cyclic seat order, excluding the CABO caller from further turns.
+- Discard starts empty. No snapping without a valid verified target.
 
-The visual arrangement may label the original slots top-left, top-right, bottom-left and bottom-right. These labels do not authorize peeking at the top row.
+### Initial peek — finalized O12
 
-## 2. Infinite deck and stable slots — agreed MVP model
+Deal four encrypted cards per player, retaining contract computation access. Begin a simultaneous 15-second initial peek phase. Each player may privately view only their bottom two cards and click Ready after viewing them. Begin normal play when all players are ready or the initial peek deadline expires. Hide all cards in the UI; the random starter begins.
 
-Every opening, drawn and penalty card is independently sampled from the 52 rank-and-suit identities, uniformly in the intended distribution. Duplicate identities are allowed without limit. There is no finite shoe, depletion or deck-recycling mechanic.
+Ready is a player acknowledgement, not automatic proof of private SDK completion. Temporary face-up UI visibility, cryptographic permissions and acquired knowledge are distinct: turning cards face down does not revoke access or erase memory. Valid pending-decryption pauses require the secure mechanism still to be designed under O04/O14.
 
-Each card occurrence needs a distinct instance identity even if rank and suit match another card. Slots remain empty after removal unless a rule explicitly fills them; never automatically compact or reorder a hand. A replacement fills the chosen occupied slot. A correct opponent snap fills the opponent's just-vacated slot. Penalty cards expand the hand as needed; their exact slot-allocation policy must preserve existing slots and be documented before implementation.
+## 2. Infinite deck and stable slots
 
-Only the top discard is displayed as the current snap target. Older discards need not be shown as targets; public blockchain history cannot be made secret again. The uniform encrypted generation algorithm and retry-exhaustion behavior are open (O08). No biased fallback is authorized.
+Every opening, drawn and penalty card is independently and uniformly sampled from the 52 rank-and-suit identities: each has probability **1/52**. Unlimited duplicates are allowed; there is no finite shoe, depletion or recycling. Distinguish each card occurrence even if identities match. Developer B must finalize the encrypted sampler and retry-exhaustion behavior; no biased fallback is allowed.
+
+Slots have stable identities. Removal leaves a hole until a rule explicitly fills it. Never compact or reorder a hand. Normal replacement fills the selected occupied slot; a correct opponent snap fills the opponent hole through the later transfer.
+
+### Penalty allocation — finalized F01 policy
+
+Two penalties fill existing empty slots first. If there are insufficient holes, append only the additional slots required. If all slots are occupied, append two. Preserve every occupied slot position. Penalties remain hidden and grant no automatic recipient decryption permission.
+
+Multiple-hole order must be deterministic. **Ascending slot index is proposed and awaits confirmation.** Empty slots are stable positions, not a prohibition on this explicit refill rule.
+
+Only the top discard is displayed as the current target. Earlier public reveals remain observable in blockchain history.
 
 ## 3. Card values
 
@@ -33,121 +43,120 @@ Only the top discard is displayed as the current snap target. Older discards nee
 | Black King: Spades or Clubs | 13 |
 | Red King: Hearts or Diamonds | -2 |
 
-Suit affects King scoring, but never snap rank matching.
+Suit affects King scoring, never snap rank matching.
 
-## 4. Normal turn
+## 4. Normal turn order
 
-The active player draws one random card and privately views it. They then choose one action:
+1. Draw one random card and privately view it.
+2. Discard the draw or replace an occupied own slot.
+3. Use or skip an eligible optional power.
+4. Complete normal snapping, including pending validation/transfer resolution.
+5. Call CABO or continue in the post-snap decision stage.
+6. Advance, or open the separate final snap window after the last final turn.
 
 | Action | Result | Power eligibility |
 | --- | --- | --- |
-| Discard drawn card | Drawn card becomes the public top discard | May use its power or skip it |
-| Replace an occupied own slot | Drawn card enters that slot; displaced card becomes public top discard | Displaced card has no power activation |
+| Direct discard | Draw becomes verified public top discard | May use its power or skip |
+| Replace occupied own slot | Draw enters that slot; displaced card becomes verified public discard | Displaced card activates no power |
 
-A player with an empty hand can only discard the drawn card. Replacement cannot target an empty slot. After the action and optional power are complete, a normal snap window opens. A public discard must be verified before becoming an authoritative snap target; the implementation must represent pending decryption explicitly.
+An empty-hand player can only discard the draw. Replacement cannot target an empty or opponent slot. Verify public disclosure before accepting a target. CABO cannot be called before/during normal snaps, during pending validation/transfer, or after the next turn begins.
 
 ## 5. Optional powers
 
-Powers activate **only** when a drawn card is directly discarded. All powers may be skipped. Replaced cards, snapped cards and penalty cards do not trigger powers merely by those operations.
+Only directly discarded drawn cards activate powers. All powers may be skipped; displaced and snapped cards activate none.
 
-| Directly discarded drawn card | Optional power | Restrictions |
+| Discarded draw | Power | Targets |
 | --- | --- | --- |
-| 7 or 8 | Privately peek at one own card | Target is an occupied own slot |
-| 9 or 10 | Privately peek at one opponent card | Target belongs to another player and is occupied |
-| Jack | Blind-swap two cards | Two different players; either may be active player; neither card is newly revealed |
-| Queen | Privately peek at two cards, then optionally swap those cards | Two different players; either may be active player; swap uses the peeked pair |
-| Ace–6 and Kings | None | Continue to snap stage |
+| 7 or 8 | Privately peek at one own card | One occupied own slot |
+| 9 or 10 | Privately peek at one opponent card | One occupied slot belonging to another player |
+| Jack | Blind-swap two cards | Two different players; either may be active; no new reveal |
+| Queen | Privately peek at two cards, then optionally swap that pair | Two different players; either may be active |
+| Ace–6 and Kings | None | Continue to normal snaps |
 
-Peek results are private to the authorized viewer. A Queen swap is optional after viewing both cards. If no valid target set is available, the power can be skipped; exact contract parameters and pending-decryption transitions remain provisional.
+Results are private to the authorized viewer. Queen swap is bound to the peeked pair. Invalid/empty targets are rejected without state changes or gameplay penalties; powers can be skipped.
 
-## 6. Ownership and permission — agreed clarification
+## 6. Ownership and viewing permission
 
-Ownership means which hand contains a card and whose final score includes it. It does not imply permission to view that card.
+Ownership determines hand membership and final scoring, not permission to view.
 
-- Swaps exchange ownership and slot references. Do not automatically give either new owner decryption permission.
-- The same restriction applies when a snap transfers a card to another hand.
-- Prior decryption permissions may persist, and prior human knowledge cannot be forcibly erased.
-- No player may decrypt their entire hand merely because they own it.
-- Initial access is only to the bottom two cards; later access requires a rule-authorized draw or peek.
+- Retain contract computation access to encrypted cards.
+- Authorize only rule-permitted initial bottom-two peeks, draws and power peeks; never a whole hand solely through ownership.
+- Swaps and snap transfers move ownership/slot references without new recipient viewing permission.
+- Prior permissions may persist; prior knowledge cannot be erased.
+- Penalty recipients receive no automatic viewing permission.
 
-A player may therefore know a card now in another player's hand while being unable to view a card they currently own. See [SECURITY.md](SECURITY.md) for permission and tracking risks.
+Public encrypted handles and movements may enable tracking; encryption does not conceal all metadata.
 
-## 7. Snapping
+## 7. Sequential snapping — finalized O05
 
-After the active player's action and optional power, a snap window opens. Any eligible player, including a CABO caller, may attempt to discard a selected card matching the **current verified top discard's rank**. Suit does not matter. No target means no snapping.
+During normal or final snaps, eligible players may throw an occupied selected card matching the **current verified discard rank**; suit is irrelevant. Process requests sequentially in accepted blockchain transaction order. Discard states have monotonically increasing versions; a snap references the expected version. Validate occupancy and card identity/version before accepting it.
 
-| Attempt | Thrown card and opponent effect | Snapper effect |
+Reject invalid/stale requests without state changes or gameplay penalties. They are not incorrect rank matches. Block other snaps during pending validation and opponent transfers. Encrypted comparison results are not ordinary Solidity booleans; use a proof-verified resolution path.
+
+| Accepted snap | Thrown-card/opponent outcome | Snapper outcome |
 | --- | --- | --- |
-| Correct, own card | Remove selected own card; it becomes top discard | Previous slot stays empty |
-| Correct, opponent card | Remove selected opponent card; it becomes top discard; fill that vacated slot with one card from snapper's hand | Transferred card stays face down; snapper's vacated slot stays empty; no automatic recipient viewing permission |
-| Wrong, own card | Remove thrown own card; it remains face up as top discard | Receive two unseen random penalty cards |
-| Wrong, opponent card | Opponent loses thrown card; it becomes top discard; opponent slot stays empty | Receive two unseen random penalty cards; transfer no replacement |
+| Correct own | Remove own card; publish it as top discard | Source slot empty |
+| Correct opponent | Remove opponent card; publish it; enter `AWAITING_SNAP_TRANSFER` | Choose and transfer an occupied own card afterward |
+| Incorrect own | Remove thrown own card; keep it face up as top discard | Two unseen independent random penalties |
+| Incorrect opponent | Remove opponent card; keep it face up as top discard; opponent hole stays empty | Two unseen independent random penalties; no transfer |
 
-An empty-hand player cannot attempt an opponent-card snap because they have no exchange card available. Selection of the exchange card and whether it must be selected before validation are unresolved (O01–O02). Eligibility and stale-action handling are also subject to O05; these open details do not change the four outcomes above.
+Every accepted throw becomes the new discard and advances its version, correct or not. Multiple consecutive snaps are allowed against the then-current version. Snapped cards activate no power. Intentional wrong snaps are accepted under current rules and assessed during gameplay testing; no unapproved mitigation or forfeit.
 
-Additional rules:
+### Correct opponent snap — finalized O01/O02
 
-- Every accepted thrown card becomes the new top discard, even on a wrong snap. A rejected invalid or stale transaction is not an accepted throw.
-- Multiple consecutive snaps are permitted in the same window. Each uses the new current target; no rule grants extra clock time for a snap.
-- Snapped cards do not activate powers.
-- Penalties are independent random cards, not automatically revealed to the recipient.
-- The proposed MVP processes snaps sequentially with no multiple unresolved snap actions at once (P01). This is an implementation proposal, not a finalized concurrency policy. Ordering, pending comparisons and expiry behavior remain open (O04–O05).
-- Intentional wrong opponent snaps can remove an opponent's valuable negative card at the cost of penalties. Potential abuse requires review (O09); do not silently alter the rule.
+1. A nonempty-hand snapper selects an opponent occupied slot and submits against the expected discard version. No transfer source is selected before validation.
+2. Validate rank and verify public disclosure. If correct, discard the opponent card and enter `AWAITING_SNAP_TRANSFER`, retaining the vacated destination and snap context.
+3. Block other snaps and pause the remaining snap-window clock. Give the snapper an **additional 10-second selection window** to choose an occupied own card.
+4. Transfer it face down into the opponent hole; leave its source empty. Change ownership without new recipient decryption permission.
+5. On selection expiry, any account may submit a valid timeout transaction. The contract randomly selects an occupied own card and transfers it with the same invariants.
+6. Resume the **remaining** normal/final snap time, never a fresh full window.
 
-## 8. Calling CABO and finishing
+Empty-hand opponent snaps are disallowed. Incorrect snaps have no transfer phase. Exact timeout randomness and pending-request recovery are technical work; do not replace random selection with an unapproved deterministic choice.
 
-- A player may call CABO only on their own turn after completing their turn actions, and only once per game. Its exact placement relative to the normal snap window is open (O03).
-- The caller receives no further turns but may still snap.
-- Every other player receives exactly one final turn in the fixed cyclic order. Normal draws, actions, powers and snaps remain available.
-- After the last final turn, a **separate final snap window** opens, normally lasting 60 seconds. It is separate from the normal snap stage of that last turn.
-- When the final window closes, publicly reveal all remaining cards. Verify reveal proofs, calculate signed totals, and rank players from lowest to highest score.
-- Calling CABO does not automatically win. Shared rankings for ties are proposed; the exact ranking convention is open (O06).
+## 8. CABO and endgame — finalized O03/O06
 
-No automatic win solely for an empty hand is specified. An empty hand scores zero at final scoring.
+CABO is callable once per game by the active player only **after normal snaps and before the next turn**, in the five-second CABO-or-continue stage. The caller gets no further turns but may snap. Every other player receives exactly one final turn in cyclic order, with normal actions, powers and snaps.
 
-## 9. Timers and AFK handling — agreed approach
+After the last final turn completes, open a separate **60-second final snap window**, also supporting sequential validation and transfer windows. After it closes and pending gameplay resolves, freeze the remaining ownership/slot snapshot for public final reveal. Verify all remaining identities, calculate signed totals, and rank lowest first.
 
-| Clock | Duration / scope |
+Ties use **1, 1, 3, 4** competition ranking. All lowest-score players win; caller status grants no advantage. Empty hand is zero, not an automatic early win.
+
+Retry unresolved final reveals without altering verified results. Prevent duplicate finalization, inconsistent scores and unrelated-proof replay. Commit authoritative final scores/rankings only after all required results verify.
+
+## 9. Clocks, pauses and AFK handling
+
+| Stage | Standard active gameplay duration |
 | --- | --- |
-| Standard turn | 60 seconds total for action, optional power and normal snap window |
-| Demo turn | Configurable to 20 seconds |
-| Separate final snap window | Normally 60 seconds |
+| Simultaneous initial peek | 15 seconds; may end when all Ready |
+| Draw + discard/replace + optional power together | Maximum 40 seconds |
+| Normal snap window | 15 seconds |
+| CABO or continue | 5 seconds |
+| Correct opponent-snap transfer selection | Additional 10 seconds per transfer |
+| Separate final snap window | 60 seconds |
 
-Do not interpret these as 60 seconds per normal-turn phase. Exact allocation of the shared clock, early closing and the interaction with asynchronous requests are open (O04, O10). The rule does not specify a 20-second final window.
+Start snaps immediately after early action/power completion; do not add unused action time to snaps. The standard base turn maximum is 60 seconds **excluding approved pauses and additional transfer windows**, not a wall-clock bound. All durations are configurable for tests/demo; exact accelerated values remain open. The earlier fixed 20-second demo proposal is superseded.
 
-When an applicable deadline expires:
+Valid pending decryption pauses the relevant clock; verified completion resumes its remaining budget. Transfers pause the enclosing snap clock while the separate selection clock runs. Apply valid decryption pauses securely if relevant during a transfer; never double-count nested pauses or restart saved budgets.
 
-- No draw: skip the player's turn.
-- Draw made but no decision: automatically discard the drawn card.
-- Skip unused powers when appropriate and close expired snap windows.
-- Do not automatically forfeit an AFK player.
+Require bounded pending-operation recovery. Exact recovery duration follows Sepolia latency tests. Developer B must securely verify initiation/completion/recovery; clients cannot arbitrarily pause or extend deadlines. **Private SDK completion is not automatically observable by the contract**. Ready/user claims alone do not prove it.
 
-These are required outcomes, but the precise handling of pending decryptions is undecided. An automatic discard still needs verified publication before it can serve as a target. On-chain time passage does not execute code: someone must submit a transaction to advance the game. No automatic keeper service is assumed.
+Retain AFK outcomes: no draw means skip turn; undecided draw means auto-discard; skip unused powers as appropriate and close expired windows; no automatic forfeiture. Auto-discard still needs verified publication. Precise no-draw skip routing and post-snap decision-expiry edges remain clarification T02; no new default branch is selected here.
+
+Any account may submit timeout resolution after the applicable deadline. The contract checks eligibility, phase and deadline including legitimate pause/recovery state. Time passing does not execute a contract automatically.
 
 ## 10. Gameplay examples
 
-### Direct discard versus replacement
+- **Power gating:** directly discard a drawn 7 to optionally peek at an own card. Replace a slot with that 7 and displace a Queen: no Queen power.
+- **Wrong versus stale:** target 8♣ is version 12. A valid accepted 3♠ throw is wrong, becomes the new versioned discard and causes two unseen penalties. A later request still expecting version 12 is stale: reject without state change or gameplay penalty.
+- **Transfer:** Arun correctly snaps Bea's Jack with six snap seconds left. After verification, he gets ten seconds to select an occupied source; other snaps are blocked. Transfer without new viewing permission, then resume six snap seconds. On expiry, a valid timeout transaction randomly selects a source.
+- **Penalty holes:** one hole plus two penalties means refill the hole and append one slot. Preserve occupied positions; multiple-hole order still awaits confirmation.
+- **CABO and ties:** call only after normal snaps. After all other final turns and the separate final window, totals -1, -1, 0, 5 yield ranks 1, 1, 3, 4; both -1 players win.
+- **Remembering:** moving a previously peeked card does not erase knowledge; its new owner receives no automatic right to decrypt an unknown incoming card.
 
-A player draws a 7 and discards it directly. They may privately peek at one occupied own slot, or skip. If they instead replace an occupied slot with that 7 and displace a Queen, the Queen becomes public but no Queen power activates.
+## 11. Project economy and token demonstration
 
-### Snap chain and penalties
+Gameplay is free-to-play: no wagering, entry fees, staking, escrow, funding verification or outcome-linked token payouts. Scores/rankings are game outcomes; Sepolia ETH pays gas.
 
-The verified target is 8♣. Bea correctly snaps her 8♥: its slot becomes empty and 8♥ becomes the target. Arun then wrongly snaps his own 3♠: the 3 is removed, becomes the new target, and Arun receives two unseen random penalty cards. A subsequent valid snap must match rank 3, not rank 8. No snapped 8 gives a peek power.
+Latest O11 includes an additional **Ethereum Sepolia mock cUSDT demonstration using ERC-7984**, with confidential balance displays and standalone transfers. It is independent of gameplay; no token holding/transfer is required to play. No mainnet tokens or real funds. B owns token integration; A owns its frontend components. No token functionality or address exists in this documentation task; never fabricate one.
 
-### Opponent-card snap
-
-The target is a Jack. Arun correctly snaps Bea's Jack and transfers one of his own cards into Bea's vacated slot; Arun's source slot becomes empty. Bea is not automatically allowed to decrypt the transferred card. The choice and timing of that source card await O01–O02. On an incorrect opponent snap, Bea's thrown card would still be removed but the slot would stay empty, Arun would get two unseen penalties, and no transfer would occur.
-
-### Blind swap and remembered information
-
-Bea previously peeked at her bottom-left card. Arun later uses a Jack to swap that card with an unseen card in another player's hand. Bea may remember or retain authorized access to the old card, but receives no new access to the incoming card merely through ownership.
-
-### CABO, signed scores and ties
-
-With seat order Arun → Bea → Chen, Bea calls CABO at the permitted point in her turn. Chen and Arun each get one final turn; Bea gets none and may still snap. After those turns and the separate final snap window, Bea's red King and Ace total -1, Chen's empty hand totals 0, and Arun's 2 and 3 total 5. Bea ranks ahead of Chen, then Arun. If totals tie, the display and numeric ranks await O06.
-
-## 11. Scope and unresolved details
-
-The MVP is free-to-play. No fees, stakes, escrow, funding verification, player prize pool, deposits or refunds exist. Sepolia ETH is used for gas; cUSDT is not part of core gameplay. A future isolated mock-token demo requires a decision and must be independent of outcomes.
-
-All fourteen requested open questions, including operational limits, initial timing, randomness, final design and signatures/events, are recorded in [DECISIONS.md](DECISIONS.md). The examples above illustrate established rules and do not resolve those questions.
+See [DECISIONS.md](DECISIONS.md) for unresolved technical details and proposed conventions. Finalized rules must not be reopened silently by mocks or ABI drafts.

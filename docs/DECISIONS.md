@@ -1,75 +1,108 @@
-# Decisions and open questions
+# Decisions and remaining technical work
 
-Status: initialization baseline, recorded 2026-12-08 from the project brief. No implementation or joint interface approval has occurred.
+Status: latest user-approved gameplay and O11 revision recorded on 2026-12-08. The frontend scaffold exists; gameplay, FHE/wallet integration, contracts and token functionality are **not implemented**. Current work is documentation only on branch `frontend`.
 
-## How to read this register
+## Authority and status
 
-- **Established rule:** specified gameplay requirement, canonical in [GAME_RULES.md](GAME_RULES.md).
-- **Agreed revision / clarification:** an explicit scope or behavior agreement in the brief; preserve it.
-- **Proposed implementation choice:** candidate approach, requiring review before adoption.
-- **Open question:** no final answer exists. Listing candidates or acceptance needs does not authorize one.
+**Finalized** means explicitly approved behavior. **Policy finalized / details open** means the behavior is fixed but its mechanism/parameters need agreement. **Open** means no answer; **proposed convention** awaits confirmation. Do not silently resolve any remainder.
 
-Do not infer a decision from a mock, diagram or conceptual function name. Developer A and Developer B must approve shared interface decisions; game-rule changes additionally require explicit user approval. If documents conflict, report the conflict instead of silently choosing. Record future approvals, dates, rationale and affected documents here.
+[GAME_RULES.md](GAME_RULES.md) is canonical gameplay; [SECURITY.md](SECURITY.md) defines safeguards. Both developers agree on interfaces, phases, events and models before extensive implementation. This register approves no ABI, encrypted type, SDK flow or deployment. Report document conflicts; game-rule changes require user approval.
 
 ## Confirmed baseline
 
-| ID | Classification | Decision and reason |
-| --- | --- | --- |
-| C01 | Established rule | Lowest signed total wins; empty hand is zero, red Kings are -2; memory and strategy determine outcomes. |
-| C02 | Established rule | Minimum two players; four initial slots, bottom-two initial peek, random starter, fixed cyclic order, initially empty discard. |
-| C03 | Agreed revision | Infinite independent uniform sampling over 52 identities with unlimited duplicates; avoids finite-deck bookkeeping. Uniformity still requires a verified implementation (O08). |
-| C04 | Established rule | No rule-level maximum players or hand size; stable slots retain holes and penalties can expand hands. Operational limits remain O07. |
-| C05 | Agreed clarification | Ownership and decryption permissions are independent; transfers grant no automatic access, and prior knowledge cannot be erased. Necessary for blind swaps. |
-| C06 | Established rule | Powers only on directly discarded drawn cards; all optional. Snaps and displaced cards do not activate powers. |
-| C07 | Established rule | Snap rank matching ignores suit; all accepted throws become the target, including wrong snaps. Four snap outcomes are fixed by the rules. |
-| C08 | Established rule | CABO once, own turn after actions; caller gets no more turns but may snap; each other player gets one final turn, followed by a separate final snap window and public reveal. |
-| C09 | Agreed revision | Turn clock is 60 seconds total including normal snaps; demo turn configurable to 20 seconds; separate final snap window normally 60 seconds. |
-| C10 | Agreed revision | AFK: skip no-draw turns, discard undecided draws, skip unused powers, close expired snaps; no automatic forfeiture. Advancing on-chain requires a transaction. |
-| C11 | Agreed scope | Free-to-play: no monetary entry, staking, escrow, funding checks, prizes, deposits or refunds. Sepolia ETH is for gas; cUSDT is not core. |
-| C12 | Agreed architecture | Final Sepolia contract is authoritative. Local TypeScript engine and mock adapter support parallel work but are not cryptographically secure or final authorities. |
-| C13 | Agreed architecture | Separate frontend and contract workspaces; both developers approve models/interfaces and test integration. No separate backend/database initially without a clear need. |
-| C14 | Agreed scope | Initialization creates documentation and placeholders only. No code, dependency versions, installations, contracts or deployment in this task. |
+| ID | Confirmed decision |
+| --- | --- |
+| C01 | Lowest signed total wins; empty hand zero, red King -2; competition ties/shared winners follow O06. |
+| C02 | Four initial slots, bottom-two peek, uniform random starter, cyclic order, initially empty discard; O12 fixes setup timing. |
+| C03 | Infinite independent uniform sampling over 52 identities, unlimited duplicates; exact sampler/exhaustion remains O08 technical work. |
+| C04 | Stable slots, no compaction; MVP 2–4 players, zero minimum hand, no approved hand maximum. F01 penalties fill holes first. |
+| C05 | Ownership and viewing permission independent; transfers grant no automatic access; knowledge cannot be erased. |
+| C06 | Powers only on directly discarded drawn cards, all optional; no displaced/snapped powers. |
+| C07 | Snap rank ignores suit; every accepted throw becomes target; invalid/stale requests differ from valid wrong matches. |
+| C08 | CABO once at own post-snap decision; caller gets no more turns but may snap; each other player gets one final turn, then separate final snaps/reveal. |
+| C09 | Standard clocks: initial peek 15, action/power 40, normal snap 15, CABO decision 5, additional transfer 10, final snap 60 seconds; approved pauses apply. Accelerated demo values not selected. |
+| C10 | AFK skip/no draw, auto-discard undecided draw, skip unused powers, close expired windows; no forfeit. Any eligible timeout may be submitted by any account; no automatic execution. |
+| C11 | Free gameplay; included standalone Sepolia mock cUSDT has no wagering/entry/staking/escrow/outcome-payout connection. No mainnet tokens or real funds; Sepolia ETH for gas. |
+| C12 | Solidity/Zama FHE is the sole engine locally and on Sepolia; no complete TypeScript engine or later port. |
+| C13 | A rules/frontend/UI/mocks/gameplay tests; B Solidity/FHE/randomness/permissions/security/deployment. Early joint boundary agreement and progressive parallel integration. No backend/database without clear need. |
+| C14 | Original initialization was docs/placeholders only; historical phase scope, not current gameplay specification. |
+| C15 | Phase 2A approved the existing scaffold/tooling/temporary page only; historical checks do not prove game/token functionality or security. |
+| C16 | Direct Solidity architecture superseded the reference-engine plan. TypeScript serves components/models/UI state/interactions/prepared mocks/test harnesses. |
+| C17 | Current explicit approval finalizes policies below, including latest O11; current task remains docs only: no code, installations, contract changes, deployment, commit or push. |
 
-The full rules, not this compact index, specify gameplay outcomes.
+## O01–O14 decision register
 
-## Proposed choices — not approved implementation defaults
-
-| ID | Proposal | Rationale and dependency |
-| --- | --- | --- |
-| P01 | Process snaps sequentially; allow only one unresolved snap action | Makes evolving targets and asynchronous proof completion easier to reason about; still needs O04–O05 and liveness review. |
-| P02 | Support two to four players in the first MVP | Focuses testing and UI effort; enforceable bounds and capacity must be decided under O07. |
-| P03 | Shared rankings for equal scores | Treat equal totals equally; competition versus dense ranking and display remain O06. |
-| P04 | Premium card-table UI, dark green/navy/gold, smooth animation and confidentiality indicators | Proposed visual direction, responsive on desktop/mobile; final design O13. |
-| P05 | Conceptual phases, models, adapter methods and events in architecture/interface docs | Coordinate parallel development; not finalized Solidity signatures, storage layouts or API commitments (O14). |
-
-## Open questions
-
-All items below have status **OPEN**. Suggested owners coordinate a decision; they do not have an implicit approved answer.
-
-| ID | Question | Required clarification / impact | Suggested owners |
+| ID | Status | Approved outcome / remaining detail | Responsibility |
 | --- | --- | --- | --- |
-| O01 | How is the replacement card selected after a correct opponent snap? | Who selects which occupied snapper slot, and how that choice is represented and validated. | A + B |
-| O02 | Must the replacement card be selected before snap validation? | Interaction with hidden rank comparison, pending actions, locking and failed snaps. | A + B |
-| O03 | Exactly when can CABO be called relative to the normal snap window? | Precise phase, call deadline and transition to the final-turn roster; no timing assumption in UI or contract. | A + B |
-| O04 | What happens to pending decryption requests when a turn expires? | Cancellation, completion, retries, late proofs and timeout authority; preserve safety and liveness. | B + A |
-| O05 | How are simultaneous or stale snap attempts handled? | Evaluate P01, transaction ordering, reservations, pending comparisons, target versions, rejection and window expiry. | B + A |
-| O06 | What exact tie-ranking convention applies? | Shared ranking proposed; decide competition/dense or another explicit convention and result display. | A + B |
-| O07 | What practical on-chain limits apply to players and hand sizes? | Gas/storage/FHE costs, expanded hands, penalty capacity and behavior at limits without silently changing rules. | B + A |
-| O08 | How are encrypted cards sampled uniformly, including retry exhaustion? | Verify APIs, rejection/mapping approach, distribution, retry policy and failure recovery; no silent biased fallback. | B |
-| O09 | Can intentional wrong opponent snaps be abused? | Assess arbitrary removal of opponents' cards, including red Kings, versus two-card penalties; any rule change requires approval. | A + B |
-| O10 | How is the 60-second turn allocated among action, power and snap phases? | Minimum/remaining snap time, early completion, no-draw skips and asynchronous latency; demo behavior must be coherent. | A + B |
-| O11 | Include an isolated mock-token demonstration? | Confirm time and hackathon requirements first; independent of outcomes and player stakes, never a core dependency. | A + B |
-| O12 | How is the initial peek timed, and how does the first turn begin? | Reveal acknowledgement, AFK setup and delayed private access without leaking other cards. | A + B |
-| O13 | What is the final frontend design? | Approve layouts, interaction detail, responsiveness, expanded slots and accessibility; P04 is only direction. | A, with B on integration |
-| O14 | What are the final contract signatures and events? | Jointly approve encoding, inputs/outputs, ACL calls, verification completion, phases, events and read models. | A + B |
+| O01 | Finalized | After correct opponent validation, snapper chooses an occupied own source in `AWAITING_SNAP_TRANSFER`; fill opponent hole, empty source, no new recipient decryption access. | A + B |
+| O02 | Finalized | No pre-validation source selection. Additional 10 seconds; on timeout, transaction randomly selects an occupied source. Block snaps and resume remaining window. No empty-hand opponent snaps; no transfer on incorrect snaps. | B mechanics; A UI |
+| O03 | Finalized | Draw → action → use/skip power → complete normal snaps → CABO/continue → advance. Call only after snaps, before next turn. | A + B |
+| O04 | Policy finalized; technical details open | Valid pending decryptions pause clocks; verified completion resumes remaining time. B designs secure initiation/completion/recovery; bounded duration follows Sepolia testing. No arbitrary client pause; SDK private completion is not automatically observable. | B leads; joint lifecycle |
+| O05 | Finalized | Sequential accepted transaction order, monotonic discard versions, expected-version requests, occupancy/identity/version checks; block during validation/transfers; stale requests have no state change or gameplay penalty. | A + B |
+| O06 | Finalized | Competition ranks 1, 1, 3, 4; equal totals share ranks, lowest totals share victory; no caller advantage. | A + B |
+| O07 | Partially finalized | MVP 2–4, starting hand 4, minimum hand 0, infinite duplicates. Maximum hand size pending discussion; no silent cap or excess-penalty loss. | B capacity; joint agreement |
+| O08 | Distribution finalized; method open | Every opening/drawn/penalty identity independently has probability 1/52. B chooses encrypted sampling/retry exhaustion; never a biased fallback. | B leads |
+| O09 | Finalized; observation ongoing | Wrong throw stays public; two unseen penalties; opponent hole empty, no transfer. Intentional wrong snaps accepted and assessed during gameplay testing; no unapproved mitigation. | A + B |
+| O10 | Standard timing finalized; demo open | 40 action/power + 15 snaps + 5 decision = max 60 base seconds, excluding approved pauses/additional 10-second transfers. Start snaps early after action/power completion; final window 60. Configurable durations, accelerated values unselected. | A + B |
+| O11 | Finalized scope; implementation open | Include standalone Sepolia mock cUSDT using ERC-7984: confidential balance displays and transfers, testnet only. No mainnet/real funds or gameplay wagering/entry/staking/escrow/outcome payouts. Sepolia ETH gas; never fabricate token addresses. | B integration; A frontend |
+| O12 | Finalized | Four encrypted cards; simultaneous 15-second bottom-two peek; all Ready or expiry starts random starter; hide UI faces without claiming permission revocation/forgetting. | A + B; O04 completion design |
+| O13 | Open | Final frontend design remains Developer A's; green/navy/gold responsive table is temporary direction. | A, B on integration |
+| O14 | Open technical agreement | Jointly finalize Solidity signatures/events/models/encrypted types/decryption flows, errors and security before extensive dependent implementation. | A + B |
 
-Any additional implementation gap must be recorded before it is treated as behavior. Examples needing specification work include stable IDs for newly allocated penalty slots, starter-randomness details, timeout transaction submission, cancellation of invalid target choices, and partial final-reveal recovery. These are follow-up design tasks, not new confirmed rules.
+The final O11 revision **supersedes earlier optional-token wording** in the request. Inclusion is decided; implementation is not authorized now. Prioritize confidential gameplay while delivering the independent token feature. [ERC-7984](https://eips.ethereum.org/EIPS/eip-7984) is currently a Draft; verify supported implementations/versions before coding. No token address is recorded here.
+
+## Follow-up gaps F01–F05
+
+| ID | Status | Approved behavior / remaining detail |
+| --- | --- | --- |
+| F01 | Policy finalized; convention pending | Fill empty slots before appending required penalty slots; preserve occupied positions, no compaction/reordering, penalties hidden/no automatic access. Deterministic multiple-hole order required; ascending index proposed, awaiting confirmation. |
+| F02 | Policy finalized; method pending | Uniform participant starter via verifiable on-chain randomness; creator cannot choose. B validates implementation. |
+| F03 | Authorization finalized | Any account may submit a valid timeout after applicable deadline; contract checks eligibility, phase, deadline and legitimate pause/recovery state. |
+| F04 | Rejection finalized | Invalid/stale targets cause no state change or gameplay penalty. Valid accepted wrong-rank snaps still have their specified outcomes. |
+| F05 | Recovery policy finalized; mechanism pending | Retry unresolved reveals without changing verified results; prevent duplicate finalization, inconsistent scores and unrelated-proof replay. Batching/proof tracking remain technical work. |
+
+## Implementation blocker matrix
+
+Only **remaining details** are blockers. Finalized gameplay is not still open. Classifications apply to affected work, not every task; future independent approved work may proceed.
+
+| Reference | Remaining detail / gate | Blocks |
+| --- | --- | --- |
+| O01/O02/O03/O05/O06/O09/O12 | Gameplay finalized; technical dependencies under O04/O14. O09 testing does not authorize rule changes. | No unresolved gameplay blocker |
+| O04 + T01 | Secure request/completion/pause accounting, bounded recovery duration after Sepolia tests, exhaustion outcomes, nested pauses and late proofs | Both |
+| O07 | Maximum hand size/cost strategy without silently dropping penalties | Both for capacity-dependent work |
+| O08 | Uniform encrypted sampler and retry exhaustion | Contract; integration errors joint |
+| O10 | Accelerated demo values and configuration validation | Both for demo settings; standard values fixed |
+| O11 + T03 | Verified Sepolia token source/address, compatible ERC-7984/FHE version, mock supply/access and private balance/transfer flows | Both for standalone token feature; neither for game entry/outcomes |
+| O13 | Final design | Frontend |
+| O14 | Exact game/token boundaries, ABI/events/models/encrypted types/decryption/proof flows | Both before extensive dependent work |
+| F01 | Confirm deterministic empty-slot ordering; ascending index proposed | Both for exact allocation agreement |
+| F02 + T04 | Verifiable uniform starter method and random occupied-card transfer-timeout selector | Contract; interface/errors joint |
+| F03/F04 | Timeout authorization and invalid-target rules finalized | No unresolved policy blocker; O14 technical checks |
+| F05 | Final snapshot/proof tracking, batching/retry/idempotent completion | Both for reveal/results integration |
+| T02 | Exact routing of no-draw AFK skip, five-second decision expiry and continue-only stage after CABO already called | Both for these progression branches |
+
+## Technical concerns requiring agreement
+
+- **T01:** SDK private completion is not automatically observable. Define secure evidence, IDs, saved clock budgets and bounded recovery, including exhaustion/race/late-proof outcomes. No new recovery duration, cancellation or rollback outcome is selected here.
+- **T02:** Retained no-draw skips and new staged timing need explicit timeout edges. Define CABO-decision expiry and the continue-only stage after an existing call. Do not invent automatic CABO, reset snap time or change final-turn counts.
+- **T03:** Token inclusion does not identify a contract or authorize deployment. B verifies supported Sepolia mock ERC-7984 source/address/network, test-only supply/access and private permissions/flows with A. No mainnet wrapping/redemption, real funds or gameplay payouts.
+- **T04:** Uniform starter policy is fixed; implementation and random occupied-card timeout selection need supported secure randomness resistant to submitter choice. No distribution beyond the approved random-selection requirement is silently imposed on transfer selection.
+- Pauses/transfers make 60 seconds a base-clock bound, not wall-clock maximum. Several accepted transfers may extend a window; never reset remaining budgets or double-count nested pauses.
+- Public handle tracking remains a security concern. Ready/UI hiding proves neither private completion nor forgetting.
+- Hole-first penalties supersede wording implying holes remain empty forever. Existing IDs/occupied positions remain stable; ascending hole order still needs confirmation.
+
+## Proposal disposition
+
+P01 sequential snaps is finalized by O05; P02 MVP 2–4 by O07; P03 shared ranks is finalized as competition ranking by O06. P04 final visuals remain O13. P05 exact encodings/interfaces remain O14 drafts; required semantic phases and `AWAITING_SNAP_TRANSFER` behavior are approved. Ascending hole order remains proposed under F01.
 
 ## Decision log
 
-| Date | Entry | Authority / result |
+| Date | Entry | Authority / disposition |
 | --- | --- | --- |
-| 2026-12-08 | Recorded C01–C14, P01–P05 and O01–O14 | Project brief is the baseline; proposals remain unapproved and questions remain open. |
-| 2026-12-08 | Reviewed official challenge and Protocol documentation entry page | Sepolia and submission scope recorded in the plan; no dependency versions or exact FHE APIs selected. |
+| 2026-12-08 | Original register and Phase 2A scaffold | Historical baseline/checks; later explicit decisions supersede earlier proposals. No historical frontend check establishes token/game implementation. |
+| 2026-12-08 | C16 direct Solidity/FHE and parallel frontend work | User-confirmed; no complete TypeScript game engine. |
+| 2026-12-08 | Approved gameplay O01–O12 and F01–F05 recorded | Fixed transfer/order, CABO timing, clock policies, competition ranks, player limits, initial peek and follow-up policies. Technical remainders retained; O13/O14 open. |
+| 2026-12-08 | Final O11 includes Sepolia ERC-7984 mock cUSDT | Supersedes optional wording; B integration/A frontend, standalone balances/transfers, no gameplay economy/mainnet/real funds. No address/functionality claimed. |
+| 2026-12-08 | Blockers and T01–T04 recorded | Planning review, not independent resolution of remaining choices. |
 
-Future entries should include the question ID, approved outcome, approvers, reason, alternatives considered and documents/tests to update. Do not prefill approvals or claim open items were resolved by this initialization.
+Future entries record actual approvers, rationale, evidence and affected docs. Never fabricate ABI approval, addresses, deployment or test results.

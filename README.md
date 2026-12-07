@@ -2,7 +2,15 @@
 
 A confidential multiplayer memory and strategy card game for the **Zama Developer Program Mainnet Season 5 — Confidential Gaming**.
 
-**Status: repository initialization and documentation only.** There is no application, local engine, smart contract, dependency installation, test suite or deployment yet. Implementation requires approval for the next phase.
+**Status: Phase 2A frontend scaffold implemented; approved gameplay and token scope documented.** The `frontend` branch contains a runnable Next.js scaffold, temporary landing page and Vitest tests. Gameplay, mock adapters, wallets, FHE, smart contracts and the mock cUSDT feature are not implemented. Nothing has been deployed or assigned a token address. Current work is documentation only; later implementation still requires approval.
+
+## Game engine and parallel development
+
+The Solidity contracts, using Zama FHE, are the **sole authoritative game engine**, from local contract development through Sepolia deployment. Develop that engine directly in Solidity; no complete off-chain TypeScript engine will be built or later rewritten.
+
+TypeScript is for frontend components, shared data models, UI state, contract interactions, mock game states/adapters and tests. Frontend development may use prepared scenarios to render private/public views and pending/error states while contract features are built in parallel. Mocks do not implement a second rules engine, provide real confidentiality or decide live game outcomes.
+
+Both developers must agree on interfaces, phases, events and data models before extensive implementation. Integrate individual contract features as they become available, rather than waiting for a finished frontend or complete contract. The [decision blocker matrix](docs/DECISIONS.md#implementation-blocker-matrix) identifies which affected features need clarification; independent approved work need not wait for every question.
 
 ## The game and the problem
 
@@ -12,14 +20,21 @@ A transparent blockchain would expose unseen cards and undermine memory, private
 
 ## MVP scope
 
-- Recommended two to four players; rules require at least two and impose no fixed maximum players or hand size. Practical limits remain open.
-- Infinite random deck: each opening, drawn and penalty card is independently sampled uniformly from 52 identities; unlimited duplicates are allowed.
-- Stable slots with empty holes, expandable hands, optional powers, sequential snap processing proposed, CABO endgame and public final scores.
-- Standard 60-second turn including action, power and normal snaps; configurable 20-second demo turn; separate final snap window normally 60 seconds. Detailed timing choices remain open.
-- **Free-to-play:** no entry fee, staking, escrow, deposits, refunds or monetary prize pool. Sepolia testnet ETH pays transaction gas. cUSDT is not a core gameplay dependency.
+- MVP supports 2–4 players, four starting cards and minimum hand size zero. Maximum hand size remains technical discussion; no silent cap or dropped excess penalties.
+- Infinite random deck: each opening/drawn/penalty identity independently has probability 1/52; unlimited duplicates. Starter is uniform via verifiable on-chain randomness, never creator-selected.
+- Stable slots, no compaction/reordering. Penalties fill holes first and append only required slots; multiple-hole ordering remains a minor convention awaiting confirmation.
+- Simultaneous 15-second bottom-two initial peek; all Ready or expiry begins normal play. UI hiding does not revoke permissions or erase knowledge.
+- Sequential accepted-order snaps, monotonic discard versions and no-penalty invalid/stale rejection. Correct opponent snaps enter `AWAITING_SNAP_TRANSFER`: select an own occupied source afterward, with ten seconds or a random timeout transfer, no new viewing permission and saved snap time resumed.
+- Standard base turn: 40 seconds action/power, 15 normal snaps, 5 CABO/continue. CABO only after normal snaps, before next turn. Separate final snaps: 60 seconds. Valid decryption pauses and extra transfer windows extend wall time; configurable accelerated values remain open.
+- Verified final reveal, signed scores and competition ties (1, 1, 3, 4), with shared winners and no caller advantage. Retry unresolved reveals without overwriting verified results or finalizing twice.
+- **Free-to-play:** no wagering, entry fees, staking, escrow or game-outcome token payouts. Sepolia ETH pays gas; tokens never gate entry or outcomes.
 - Final target: Ethereum Sepolia, with the contract as the authoritative source of game state and a Vercel-hosted frontend.
 
-An optional isolated mock confidential-token demo is an open decision; it must not affect outcomes or introduce stakes.
+## Included Sepolia mock cUSDT feature
+
+Latest O11 includes an additional standalone **ERC-7984 mock cUSDT** demonstration on Ethereum Sepolia: confidential balance displays and standalone transfers. Developer B handles confidential token integration and Developer A the corresponding frontend components. Keep confidential gameplay the priority and keep token state/flows independent of game entry, moves, scores and rankings.
+
+Testnet demonstrations only: no mainnet tokens or real funds, no wagering, entry fees, staking, escrow or outcome-linked payouts. Sepolia ETH pays gas. No token address is selected or fabricated; a genuine supported Sepolia configuration must be verified before later integration. Token code is not implemented. The [ERC-7984 specification](https://eips.ethereum.org/EIPS/eip-7984) currently carries Draft status; exact compatible implementation/versions and private flows remain technical work.
 
 ## Planned technology stack
 
@@ -27,10 +42,51 @@ An optional isolated mock confidential-token demo is an open decision; it must n
 | --- | --- |
 | Frontend | Next.js, React, TypeScript, Tailwind CSS |
 | Contracts and FHE | Solidity, Hardhat, Zama FHEVM, Zama Relayer SDK |
+| Additional token feature | ERC-7984 mock cUSDT on Ethereum Sepolia; confidential balances and standalone transfers |
 | Wallet and contract integration | Wagmi, Viem, RainbowKit, MetaMask-compatible testnet wallets |
 | Network and delivery | Ethereum Sepolia, Git/GitHub, Vercel |
 
-No dependency versions have been selected. Verify compatibility and exact APIs against official documentation before implementation. A backend or database is not required for the initial MVP unless a concrete need is identified.
+Frontend dependencies are pinned in [frontend/package.json](frontend/package.json) and [frontend/package-lock.json](frontend/package-lock.json). Blockchain/wallet/FHE packages and versions remain unselected; verify their compatibility and exact APIs against official documentation in their approved implementation phase. A backend or database is not required for the initial MVP unless a concrete need is identified.
+
+## Run the frontend
+
+Use Node.js 24.12 or later in the 24.x line and npm 11 or later. No environment variables, wallet or API credentials are needed for this scaffold.
+
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+Open [localhost:3000](http://localhost:3000). The Play button is intentionally disabled; section links work and the page identifies all game functionality as future work.
+
+```sh
+npm test              # One-shot Vitest run
+npm run test:watch    # Vitest watch mode
+npm run typecheck    # Generate Next route types, then TypeScript checking
+npm run lint         # ESLint, zero warnings allowed
+npm run build        # Production build
+npm start            # Serve the production build
+```
+
+Production builds use Next.js's supported `--webpack` option: Turbopack's CSS worker requires a local port that this development sandbox blocks. The standard `npm run build` command includes this setting; development uses Next's default bundler.
+
+The setup follows the official [Next.js installation](https://nextjs.org/docs/app/getting-started/installation), [Next.js Vitest guide](https://nextjs.org/docs/app/guides/testing/vitest), [Tailwind Next.js guide](https://tailwindcss.com/docs/installation/framework-guides/nextjs) and [Next.js ESLint guide](https://nextjs.org/docs/app/api-reference/config/eslint), checked on 2026-12-08. jsdom 27.4 is pinned for the installed Node 24.12 runtime; newer jsdom releases require a newer Node patch. ESLint 9 is pinned because Next's bundled React/import/accessibility plugins do not yet declare ESLint 10 support. npm marks ESLint 9 deprecated; revisit this when those plugins support a maintained major. No force or legacy-peer-dependency flags are used in the final dependency tree. Frontend package compatibility does not yet establish future Zama SDK compatibility.
+
+Phase 2A verification on 2026-12-08:
+
+| Check | Result |
+| --- | --- |
+| Clean lockfile install | `npm ci --engine-strict --strict-peer-deps` succeeded |
+| Tests | `npm test`: 2 landing-page tests passed |
+| Type checking | `npm run typecheck` passed |
+| Lint | `npm run lint` passed with zero warnings |
+| Production build | `npm run build` passed using Webpack; `/` is statically prerendered |
+| Dependency audit | `npm audit`: zero reported vulnerabilities; not a security audit of gameplay |
+| Visual review | Compiled static HTML/CSS reviewed in Safari at widths 1440 and 390; mobile section navigation verified |
+| Live server smoke test | Blocked: sandbox denied binding `127.0.0.1:3000` (`EPERM`); no HTTP response or live hydration validation claimed |
+
+The static visual QA copy was temporary and is not application source. `next-env.d.ts` and `.next/` are generated by Next's dev/build/type-generation commands and are ignored by Git.
 
 ## Repository structure
 
@@ -47,14 +103,35 @@ CABO/                       # This repository root (current directory: CaBo)
 │   ├── SECURITY.md           # Threat model, safeguards and test scenarios
 │   └── DECISIONS.md          # Confirmed, proposed and open decisions
 ├── frontend/
-│   └── .gitkeep
+│   ├── public/
+│   │   ├── cards/.gitkeep
+│   │   └── assets/.gitkeep
+│   ├── src/
+│   │   ├── app/             # page.tsx, layout.tsx and globals.css
+│   │   ├── components/
+│   │   │   ├── ui/.gitkeep
+│   │   │   ├── game/.gitkeep
+│   │   │   └── layout/      # Site header and footer
+│   │   ├── game/adapters/.gitkeep
+│   │   ├── hooks/.gitkeep
+│   │   ├── lib/.gitkeep
+│   │   └── types/.gitkeep
+│   ├── tests/               # Landing-page checks and Vitest setup
+│   ├── package.json
+│   ├── package-lock.json
+│   ├── tsconfig.json
+│   ├── next-env.d.ts
+│   ├── next.config.ts
+│   ├── postcss.config.mjs
+│   ├── eslint.config.mjs
+│   └── vitest.config.ts
 └── contracts/
     └── .gitkeep
 ```
 
 ## Working together
 
-Developer A owns rules clarification, the local TypeScript reference engine, frontend, mock interactions and gameplay demo. Developer B owns contracts, FHE, randomness, permissions, wallet/SDK integration, security and Sepolia deployment. Both approve shared interfaces and collaborate on integration and end-to-end testing. Read [AGENTS.md](AGENTS.md) before making changes; do not modify the other developer's workspace without approval.
+Developer A owns game rules, frontend/UI/UX, mocks, gameplay testing/demo and mock-token frontend components. Developer B owns authoritative Solidity logic, FHE/randomness/permissions, security, wallet/SDK integration, deployment and confidential token integration. Both agree on interfaces/phases/events/models/encrypted types/decryption flows before extensive dependent work, then integrate features progressively. Read [AGENTS.md](AGENTS.md) first; do not modify the other workspace without approval.
 
 Start with [game rules](docs/GAME_RULES.md) and [decisions](docs/DECISIONS.md), then review the [architecture](docs/ARCHITECTURE.md), [draft interface](docs/CONTRACT_INTERFACE.md), [security requirements](docs/SECURITY.md) and [implementation plan](docs/IMPLEMENTATION_PLAN.md). Open questions are not implementation defaults.
 
@@ -62,5 +139,6 @@ Start with [game rules](docs/GAME_RULES.md) and [decisions](docs/DECISIONS.md), 
 
 - [Official Season 5 Confidential Gaming challenge](https://www.zama.org/post/zama-developer-program-mainnet-season-5-confidential-gaming)
 - [Zama Protocol documentation](https://docs.zama.org/protocol)
+- [ERC-7984 confidential fungible token specification](https://eips.ethereum.org/EIPS/eip-7984)
 
 The challenge page confirms a game on Zama deployed to Sepolia, a smart contract and frontend, documentation and submission materials. See the implementation plan for the submission checklist. Event rewards do not imply player stakes or an in-game token requirement. Official resources were reviewed on 2026-12-08; recheck them before submission.
