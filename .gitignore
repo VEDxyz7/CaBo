@@ -12,6 +12,7 @@ out/
 dist/
 build/
 .vercel/
+frontend/next-env.d.ts
 
 # Hardhat artifacts, caches, generated bindings and local deployment data
 artifacts/
@@ -32,6 +33,7 @@ coverage.json
 .nyc_output/
 test-results/
 playwright-report/
+.vitest/
 
 # Logs, OS and editor temporary files
 *.log
