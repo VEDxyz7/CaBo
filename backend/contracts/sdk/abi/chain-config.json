@@ -1,0 +1,28 @@
+{
+  "chainId": 11155111,
+  "gameAddress": null,
+  "tokenAddress": null,
+  "underlyingAddress": null,
+  "wrapperRegistryAddress": null,
+  "operatorApprovalSeconds": 3600,
+  "timingPresets": {
+    "standard": {
+      "initialPeek": 15,
+      "action": 40,
+      "normalSnap": 15,
+      "caboDecision": 5,
+      "transferSelection": 10,
+      "finalSnap": 60
+    },
+    "relaxed": {
+      "initialPeek": 30,
+      "action": 60,
+      "normalSnap": 25,
+      "caboDecision": 10,
+      "transferSelection": 15,
+      "finalSnap": 60
+    }
+  },
+  "gameStatus": "not-deployed",
+  "tokenStatus": "not-configured"
+}
