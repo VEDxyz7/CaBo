@@ -1,0 +1,40 @@
+/* One family; material and card identity remain CABO's. */
+:root {
+  --font-onest: var(--font-montserrat);
+  --font-editorial: var(--font-montserrat);
+  --font-display: var(--font-montserrat),Arial,sans-serif;
+}
+body,button,input,select,textarea { font-family: var(--font-montserrat),Arial,sans-serif; }
+h1,h2,h3 { font-family: var(--font-montserrat),Arial,sans-serif; font-weight: 300; letter-spacing: -.035em; }
+.button,.button.primary {
+  border-radius: 0; background: transparent; color: #eee6d6;
+  border: 1px solid #bfb18b99; padding: 12px 24px; font-weight: 500;
+  letter-spacing: .015em; box-shadow: none;
+  transition: color .18s,background-color .18s,border-color .18s,transform .18s;
+}
+.button:hover:not(:disabled),.button.primary:hover:not(:disabled) { background: #e5ddc9; color: #13241b; border-color: #e5ddc9; transform: translateY(-2px); }
+.button.secondary { border-color: #bfb9a44d; color: #d8d8c9; background: transparent; }
+.button.secondary:hover:not(:disabled) { background: #e5ddc90a; color: #fff8e8; border-color: #bfb9a4aa; }
+.button.danger { background: #64392f; border-color: #b77d67; color: #fff2e3; }
+.button:active:not(:disabled) { transform: translateY(1px); }
+.practice-setup-copy h1 { font-size: clamp(48px,5.8vw,84px); line-height: 1.05; font-weight: 300; max-width: 10ch; }
+.practice-config h2 { font-size: 28px; font-weight: 400; }
+.page-intro h1 { font-size: clamp(44px,5.4vw,80px); line-height: 1.05; font-weight: 300; }
+.practice-turnbar h1 { font-size: clamp(20px,2vw,28px); line-height: 1.25; font-weight: 400; letter-spacing: -.025em; overflow-wrap: anywhere; }
+.practice-turnbar>div:first-child { min-width: 0; }
+.practice-results .results-intro h2,.results-intro h2 { font-size: clamp(40px,5.2vw,72px); line-height: 1.1; font-weight: 300; }
+.rules-section h2 { font-size: clamp(28px,3vw,44px); line-height: 1.15; font-weight: 300; }
+.site-footer .brand-type { font-weight: 300; }
+.playing-card .card-corner { font-family: var(--font-montserrat),Arial,sans-serif; font-weight: 500; }
+.playing-card .card-corner b { font-weight: 500; }
+.playing-card.is-red { color: #883b32; }
+.playing-card .card-front-face>.card-corner { background: #eee7d5; }
+.card-corner svg { display: block; width: .8em; height: .9em; margin: 1px auto 0; }
+@media(max-width:700px) {
+  .practice-turnbar { align-items: flex-start; gap: 16px; }
+  .practice-turnbar>div:first-child { max-width: calc(100% - 96px); }
+  .practice-turnbar h1 { font-size: 20px; }
+  .practice-clock { flex-shrink: 0; }
+  .practice-setup-copy h1 { font-size: 48px; }
+  .rules-section h2 { font-size: 30px; }
+}

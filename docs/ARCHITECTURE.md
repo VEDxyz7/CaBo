@@ -1,5 +1,7 @@
 # Architecture
 
+> **Practice scope update — 2026-12-11:** The user explicitly authorized a complete local TypeScript engine for offline, free-to-play bot matches. Earlier no-TypeScript-engine language below remains applicable to authoritative on-chain gameplay, not this separate practice mode. Approved gameplay semantics remain unchanged. Practice-only conventions and current implementation evidence are in [the practice guide](../frontend/PRACTICE.md); historical implementation-status statements below are not current verification.
+
 Status: approved gameplay semantics and Solidity/FHE architecture; implementation is still future work. Only the Phase 2A frontend scaffold/temporary page exists. Exact ABI, event payloads, encrypted types and decryption/recovery mechanisms remain joint O14 design. Current task is documentation only.
 
 ## Authority and team boundaries

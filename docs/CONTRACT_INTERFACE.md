@@ -1,5 +1,7 @@
 # Draft contract interface
 
+> **Practice scope update — 2026-12-11:** The user explicitly authorized a complete local TypeScript engine for offline, free-to-play bot matches. Earlier no-TypeScript-engine language below remains applicable to authoritative on-chain gameplay, not this separate practice mode. Approved gameplay semantics remain unchanged. Practice-only conventions and current implementation evidence are in [the practice guide](../frontend/PRACTICE.md); historical implementation-status statements below are not current verification.
+
 **Provisional ABI — both developers must finalize signatures, events, models, encrypted types and decryption flows (O14).** Gameplay semantics in [GAME_RULES.md](GAME_RULES.md) are finalized; draft operation names/encodings do not reopen them. No contract or token functionality is implemented.
 
 ## Authority and common agreement

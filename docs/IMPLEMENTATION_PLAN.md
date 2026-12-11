@@ -1,5 +1,7 @@
 # Implementation plan
 
+> **Practice scope update — 2026-12-11:** The user explicitly authorized a complete local TypeScript engine for offline, free-to-play bot matches. Earlier no-TypeScript-engine language below remains applicable to authoritative on-chain gameplay, not this separate practice mode. Approved gameplay semantics remain unchanged. Practice-only conventions and current implementation evidence are in [the practice guide](../frontend/PRACTICE.md); historical implementation-status statements below are not current verification.
+
 Status: initialization and Phase 2A frontend scaffold exist. Latest gameplay decisions and the included O11 token feature are documented, not implemented. **Current task is docs only:** no code, dependencies, contract changes, deployment, commits or pushes.
 
 ## Architecture and responsibilities
