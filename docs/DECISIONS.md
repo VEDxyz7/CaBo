@@ -1,5 +1,7 @@
 # Decisions and remaining technical work
 
+> **Practice scope update — 2026-12-11:** The user explicitly authorized a complete local TypeScript engine for offline, free-to-play bot matches. Earlier no-TypeScript-engine language below remains applicable to authoritative on-chain gameplay, not this separate practice mode. Approved gameplay semantics remain unchanged. Practice-only conventions and current implementation evidence are in [the practice guide](../frontend/PRACTICE.md); historical implementation-status statements below are not current verification.
+
 Status: latest user-approved gameplay and O11 revision recorded on 2026-12-08. The frontend scaffold exists; gameplay, FHE/wallet integration, contracts and token functionality are **not implemented**. Current work is documentation only on branch `frontend`.
 
 ## Authority and status

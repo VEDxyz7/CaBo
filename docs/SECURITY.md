@@ -1,5 +1,7 @@
 # Security and confidentiality
 
+> **Practice scope update — 2026-12-11:** The user explicitly authorized a complete local TypeScript engine for offline, free-to-play bot matches. Earlier no-TypeScript-engine language below remains applicable to authoritative on-chain gameplay, not this separate practice mode. Approved gameplay semantics remain unchanged. Practice-only conventions and current implementation evidence are in [the practice guide](../frontend/PRACTICE.md); historical implementation-status statements below are not current verification.
+
 Status: requirements/threat model, **not an audit or implemented protection**. Only the frontend scaffold exists; no game/FHE/wallet/token implementation or contract is claimed. Verify exact FHE APIs and supported ERC-7984 implementation during later authorized work using [Zama documentation](https://docs.zama.org/protocol) and [ERC-7984](https://eips.ethereum.org/EIPS/eip-7984).
 
 ## Threat model and isolation

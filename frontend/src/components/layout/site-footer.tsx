@@ -1,8 +1,2 @@
-export function SiteFooter() {
-  return (
-    <footer className="site-footer flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <p>A game of memory. A little mystery.</p>
-      <p>Built for Zama Confidential Gaming <span aria-hidden="true">·</span> Frontend preview</p>
-    </footer>
-  );
-}
+import Link from 'next/link';
+export function SiteFooter(){return <footer className="site-footer"><Link className="footer-wordmark" href="/">CABO</Link><nav aria-label="Footer navigation"><Link href="/play">Play CABO</Link><Link href="/how-to-play">How to play</Link><Link href="/live">On-chain status</Link><Link href="/preview">Developer previews</Link></nav></footer>;}

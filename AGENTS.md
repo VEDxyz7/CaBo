@@ -4,11 +4,11 @@
 
 ## Purpose and current scope
 
-CABO is a confidential multiplayer memory and strategy card game for the Zama Developer Program Mainnet Season 5 — Confidential Gaming. Players seek the lowest card-value total. Develop the sole authoritative game engine directly in Solidity with Zama FHE, targeting Ethereum Sepolia. Do not build a complete off-chain TypeScript engine or a second implementation of the rules to port later.
+CABO is a confidential multiplayer memory and strategy card game for the Zama Developer Program Mainnet Season 5 — Confidential Gaming. Players seek the lowest card-value total. Develop the authoritative **on-chain** game engine directly in Solidity with Zama FHE, targeting Ethereum Sepolia. The user explicitly authorized a separate complete TypeScript engine for free-to-play offline bot practice on 2026-12-11. That local engine must never supply live blockchain outcomes or replace contract authorization.
 
-**Current task: approved gameplay/O11 documentation update only.** Update AGENTS.md, README.md and all six Markdown files in `docs/` on the existing `frontend` branch; preserve application files and `contracts/`. Do not implement code, install packages, generate wallets/private keys, deploy, commit or push. User-approved gameplay changes supersede conflicting earlier proposals; unresolved technical details must remain explicit.
+**Current task: fully playable local bot practice on the existing `frontend` branch.** Root `frontend/` is canonical. A complete local TypeScript game engine, knowledge-limited bots, randomized full matches, practice UI, tests and frontend checks are explicitly authorized. Reuse shared cards/table/results; keep practice authority separate from `src/lib/web3/`. Preserve all backend and Solidity files. Do not introduce economic functionality, deploy, submit blockchain transactions, commit or push.
 
-Phase 2A frontend initialization was explicitly approved and its scaffold is implemented. The revised architecture permits mock data and mock adapters for frontend development/testing in future authorized implementation work; it does not authorize implementing them now. Frontend and Solidity/FHE development are planned in parallel, with progressive integration. All later implementation still requires approval. Documented or planned features are not implemented features.
+The prior prohibition on a complete TypeScript engine is superseded **only for local practice**. Prepared scenarios remain developer tools, not the primary game. Original approved gameplay rules remain the baseline. Practice-only conventions for unresolved mechanisms (hole order, timeout routing and casual clocks) are documented in [frontend/PRACTICE.md](frontend/PRACTICE.md); they do not finalize on-chain decisions. Solidity/FHE remains authoritative for future on-chain gameplay. Live integration blockers remain explicit.
 
 ## Team ownership
 
@@ -38,7 +38,7 @@ These documents are the source of truth. The game rules define behavior; the dec
 
 ## Repository conventions
 
-- Keep this documentation task on the existing `frontend` branch. Keep unused frontend directories with `.gitkeep`; leave application files and `contracts/` unchanged.
+- Keep this frontend task on the existing `frontend` branch. Preserve unused placeholders, backend files and Solidity contracts. Do not import wagering/escrow/payout flows into the canonical frontend.
 - Keep documentation precise, linked and internally consistent. Prefer one canonical explanation with links over duplicated specifications.
 - Label established rules, agreed revisions, proposed implementation choices and unresolved decisions explicitly.
 - Verify frontend versions against official framework/tool documentation and package engine/peer requirements; pin direct dependencies and preserve `frontend/package-lock.json`. Blockchain/FHE versions remain unselected and must be checked against [official Zama documentation](https://docs.zama.org/protocol) in their approved implementation phase. Frontend initialization does not establish future SDK compatibility.
@@ -52,9 +52,9 @@ These documents are the source of truth. The game rules define behavior; the dec
 - Preserve stable card-slot identities and occupied positions; never compact/reorder. Removal leaves a hole until an explicit rule fills it. Penalties fill existing holes first, then append only required slots; they remain hidden without automatic decryption access. Ascending hole index is proposed, awaiting confirmation.
 - Maintain the infinite independent 52-identity sampling model, including unlimited duplicates and valid negative scores.
 - Require meaningful tests for gameplay changes: tests exercising the Solidity engine, contract state/authorization tests, UI/viewer-projection tests and integration tests as appropriate. Update affected documentation in the same change. Test scenarios and expected outcomes do not require a duplicate rules engine.
-- Use TypeScript for components, shared data models, presentation/UI state, contract interactions, mock states/adapters and test harnesses. Do not implement complete dealing, action validation, power/snap resolution, turn progression or scoring as a second off-chain game engine.
+- Use TypeScript for components, shared data models, presentation/UI state, contract interactions, mock states/adapters and test harnesses. A complete engine implementing these operations is now authorized in `frontend/src/game/practice/` solely for offline practice; never use it as live-state authority.
 - Mock adapters may select prepared scenario snapshots and simulate pending/error UI states. They must not become a general rules simulator or live-state authority. Mock player views must honor the same public/private projection boundary; mocks are not cryptographic protection.
-- Solidity enforces all game transitions and outcomes in local contract tests and on Sepolia. The frontend renders contract state; input hints, disabled controls and optimistic UI do not authorize an action or decide a result.
+- Solidity enforces on-chain game transitions and outcomes in contract tests and on Sepolia. The separate practice engine enforces only local bot matches. The frontend renders contract state; input hints, disabled controls and optimistic UI do not authorize an action or decide a result.
 - Both developers must agree on contract interfaces, game phases, events and public/private data models before extensive implementation. Approve each feature's signatures, errors and asynchronous lifecycle before depending on them; integrate individual contract features as they become available.
 - Use the scoped blocker matrix in `docs/DECISIONS.md`. Do not silently settle a question in mock fixtures or let one feature's unresolved detail block independent work unnecessarily.
 
@@ -73,7 +73,7 @@ These documents are the source of truth. The game rules define behavior; the dec
 
 ## Included standalone token feature — latest O11
 
-Include Ethereum Sepolia mock cUSDT using ERC-7984, with confidential balance displays and standalone transfers. B owns confidential token integration; A its frontend components. This replaces earlier optional-token scope but authorizes no implementation now. Use only testnet demonstrations and Sepolia ETH for gas; no mainnet tokens or real funds. No wagering, entry fees, staking, escrow or payouts tied to game outcomes, and no token balance/transfer requirement to play. No token addresses may be fabricated; verify a genuine supported Sepolia source/configuration later. Keep game/token state and permissions separate.
+Include Ethereum Sepolia mock cUSDT using ERC-7984, with confidential balance displays and standalone transfers in its separately validated integration slice. B owns confidential token integration; A its frontend components. Use only testnet demonstrations and Sepolia ETH for gas; no mainnet tokens or real funds. No wagering, entry fees, staking, escrow or payouts tied to game outcomes, and no token balance/transfer requirement to play. No token addresses may be fabricated; verify a genuine supported Sepolia source/configuration later. Keep game/token state and permissions separate. Backend paid-game override documents conflict with the user's current approved free-to-play scope and must not override it.
 
 ## Confidentiality and safety constraints
 
@@ -88,4 +88,4 @@ Include Ethereum Sepolia mock cUSDT using ERC-7984, with confidential balance di
 
 ## Completion discipline
 
-State what actually changed and was verified. Do not claim documentation proves implementation works. Check all eight documents for consistency with approved decisions, distinguish remaining technical details/proposed conventions, update the blocker matrix and provide B's handover. Verify only requested Markdown files changed during this task; preserve application/contract files and prior uncommitted work. Show Git status and stop without code, installations, commits, pushes or deployment.
+Report actual frontend features, files, dependencies, routes/scenarios, checks and browser QA limits. Keep preview and live status distinct. Verify backend/Solidity files and prior uncommitted work are preserved. Show Git status. Do not commit, push or deploy.

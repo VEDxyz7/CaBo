@@ -2,15 +2,15 @@
 
 A confidential multiplayer memory and strategy card game for the **Zama Developer Program Mainnet Season 5 — Confidential Gaming**.
 
-**Status: Phase 2A frontend scaffold implemented; approved gameplay and token scope documented.** The `frontend` branch contains a runnable Next.js scaffold, temporary landing page and Vitest tests. Gameplay, mock adapters, wallets, FHE, smart contracts and the mock cUSDT feature are not implemented. Nothing has been deployed or assigned a token address. Current work is documentation only; later implementation still requires approval.
+**Status: fully playable local bot practice implemented; live gameplay remains blocked.** Open `/play` in the canonical root `frontend/` application, choose 1–3 bots, difficulty and timer mode, then play from a randomized deal through final scoring. No wallet is required. See [practice guide](frontend/PRACTICE.md) and [frontend run instructions](frontend/README.md). Scripted scenarios remain separate developer tools at `/preview`.
 
-## Game engine and parallel development
+## Two explicitly separate authorities
 
-The Solidity contracts, using Zama FHE, are the **sole authoritative game engine**, from local contract development through Sepolia deployment. Develop that engine directly in Solidity; no complete off-chain TypeScript engine will be built or later rewritten.
+The Solidity contracts using Zama FHE remain the authoritative engine for future on-chain games. The merged implementation is in `backend/`; mandatory funding conflicts with approved free-to-play scope, and H2–H4 confidentiality/liveness/capacity findings remain unresolved. No verified live deployment or FHE integration is claimed.
 
-TypeScript is for frontend components, shared data models, UI state, contract interactions, mock game states/adapters and tests. Frontend development may use prepared scenarios to render private/public views and pending/error states while contract features are built in parallel. Mocks do not implement a second rules engine, provide real confidentiality or decide live game outcomes.
+On 2026-12-11 the user explicitly authorized a complete local TypeScript engine for **offline, free-to-play bot practice**. It is isolated in `frontend/src/game/practice/`, uses real randomized cards and dynamic rules, and never supplies blockchain state or outcomes. Local player projections and knowledge-limited bots are not cryptographic secrecy. Earlier documentation prohibiting a complete TypeScript engine is superseded only for this practice mode.
 
-Both developers must agree on interfaces, phases, events and data models before extensive implementation. Integrate individual contract features as they become available, rather than waiting for a finished frontend or complete contract. The [decision blocker matrix](docs/DECISIONS.md#implementation-blocker-matrix) identifies which affected features need clarification; independent approved work need not wait for every question.
+Both developers still coordinate live interfaces, phases, events and models. Original approved gameplay semantics remain in `docs/`; unresolved contract decisions are not silently resolved by practice conventions.
 
 ## The game and the problem
 
@@ -46,11 +46,11 @@ Testnet demonstrations only: no mainnet tokens or real funds, no wagering, entry
 | Wallet and contract integration | Wagmi, Viem, RainbowKit, MetaMask-compatible testnet wallets |
 | Network and delivery | Ethereum Sepolia, Git/GitHub, Vercel |
 
-Frontend dependencies are pinned in [frontend/package.json](frontend/package.json) and [frontend/package-lock.json](frontend/package-lock.json). Blockchain/wallet/FHE packages and versions remain unselected; verify their compatibility and exact APIs against official documentation in their approved implementation phase. A backend or database is not required for the initial MVP unless a concrete need is identified.
+Frontend dependencies are pinned in [frontend/package.json](frontend/package.json) and [frontend/package-lock.json](frontend/package-lock.json). The canonical frontend uses ethers 6.17 for wallet and contract reads; it does not install the unused imported Wagmi/RainbowKit/Zama React stack. Zama live decryption remains an unwired typed client boundary pending backend fixes, verified configuration and compatible SDK validation. A separate server/database is not included.
 
 ## Run the frontend
 
-Use Node.js 24.12 or later in the 24.x line and npm 11 or later. No environment variables, wallet or API credentials are needed for this scaffold.
+Use Node.js 24.12 or later in the 24.x line and npm 11 or later. No environment variables, wallet or API credentials are needed for the interactive preview.
 
 ```sh
 cd frontend
@@ -58,7 +58,7 @@ npm ci
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). The Play button is intentionally disabled; section links work and the page identifies all game functionality as future work.
+Open [localhost:3000](http://localhost:3000). Play opens a local lobby; [the table preview](http://localhost:3000/preview) offers selectable scripted examples and player perspectives. [Live status](http://localhost:3000/live) explains the blockers and optionally reads configured public contract state. No game transaction is enabled.
 
 ```sh
 npm test              # One-shot Vitest run
@@ -73,7 +73,7 @@ Production builds use Next.js's supported `--webpack` option: Turbopack's CSS wo
 
 The setup follows the official [Next.js installation](https://nextjs.org/docs/app/getting-started/installation), [Next.js Vitest guide](https://nextjs.org/docs/app/guides/testing/vitest), [Tailwind Next.js guide](https://tailwindcss.com/docs/installation/framework-guides/nextjs) and [Next.js ESLint guide](https://nextjs.org/docs/app/api-reference/config/eslint), checked on 2026-12-08. jsdom 27.4 is pinned for the installed Node 24.12 runtime; newer jsdom releases require a newer Node patch. ESLint 9 is pinned because Next's bundled React/import/accessibility plugins do not yet declare ESLint 10 support. npm marks ESLint 9 deprecated; revisit this when those plugins support a maintained major. No force or legacy-peer-dependency flags are used in the final dependency tree. Frontend package compatibility does not yet establish future Zama SDK compatibility.
 
-Phase 2A verification on 2026-12-08:
+Historical Phase 2A verification on 2026-12-08 (not evidence for the current implementation; current frontend checks are recorded in `frontend/README.md`):
 
 | Check | Result |
 | --- | --- |
@@ -125,8 +125,13 @@ CABO/                       # This repository root (current directory: CaBo)
 │   ├── postcss.config.mjs
 │   ├── eslint.config.mjs
 │   └── vitest.config.ts
-└── contracts/
-    └── .gitkeep
+├── contracts/
+│   └── .gitkeep              # Original empty contract workspace
+└── backend/                  # Merged Solidity/Hardhat project; preserved
+    ├── contracts/            # Actual contracts, libraries and ABI exports
+    ├── frontend/             # Imported app/helper copy; not canonical
+    ├── test/
+    └── scripts/
 ```
 
 ## Working together

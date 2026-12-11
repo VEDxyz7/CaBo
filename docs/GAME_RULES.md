@@ -1,5 +1,7 @@
 # CABO game rules
 
+> **Practice scope update — 2026-12-11:** The user explicitly authorized a complete local TypeScript engine for offline, free-to-play bot matches. Earlier no-TypeScript-engine language below remains applicable to authoritative on-chain gameplay, not this separate practice mode. Approved gameplay semantics remain unchanged. Practice-only conventions and current implementation evidence are in [the practice guide](../frontend/PRACTICE.md); historical implementation-status statements below are not current verification.
+
 Status: approved gameplay specification; no game implementation exists. This is the canonical rules reference. Latest user approvals supersede conflicting proposals. [DECISIONS.md](DECISIONS.md) separates finalized behavior from technical remainders. Solidity with Zama FHE is the sole engine; TypeScript mocks are fixtures, not a complete off-chain engine.
 
 ## 1. Objective, players and setup
