@@ -136,7 +136,7 @@ Retry unresolved final reveals without altering verified results. Prevent duplic
 | Correct opponent-snap transfer selection | Additional 10 seconds per transfer |
 | Separate final snap window | 60 seconds |
 
-Start snaps immediately after early action/power completion; do not add unused action time to snaps. The standard base turn maximum is 60 seconds **excluding approved pauses and additional transfer windows**, not a wall-clock bound. All durations are configurable for tests/demo; exact accelerated values remain open. The earlier fixed 20-second demo proposal is superseded.
+Start snaps immediately after early action/power completion; do not add unused action time to snaps. The standard base turn maximum is 60 seconds **excluding approved pauses and additional transfer windows**, not a wall-clock bound. Presets: `0` Standard (`15/40/15/5/10/60`), `1` Relaxed (`30/60/25/10/15/60`), and `2` Demo (`30/90/45/30/30/90`, approved 2026-12-12 by the project owner because Sepolia ~12 s blocks and 5–26 s confirmation latency make 5–15 s windows unplayable).
 
 Valid pending decryption pauses the relevant clock; verified completion resumes its remaining budget. Transfers pause the enclosing snap clock while the separate selection clock runs. Apply valid decryption pauses securely if relevant during a transfer; never double-count nested pauses or restart saved budgets.
 

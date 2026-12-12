@@ -273,11 +273,12 @@ async function assertSampleProofRejected(
 
 async function resolvePendingDealBatch(
   game: Awaited<ReturnType<typeof deployFixture>>["game"],
-  rejectForgedProof = false
+  rejectForgedProof = false,
+  gameId = GAME_ID
 ) {
   let forgedProofChecked = false;
   for (let attempt = 0; attempt < 10; attempt++) {
-    const pending = await game.getPendingDisclosure(GAME_ID);
+    const pending = await game.getPendingDisclosure(gameId);
     expect(pending.kind).to.equal(6n);
     const proof = await publicDecrypt(pending.handle0);
     const [valid] = ethers.AbiCoder.defaultAbiCoder().decode(["bool"], proof.abiEncodedClearValues);
@@ -285,26 +286,30 @@ async function resolvePendingDealBatch(
       await assertSampleProofRejected(game, proof, valid);
       forgedProofChecked = true;
     }
-    await game.resolveDisclosure(GAME_ID, proof.abiEncodedClearValues, proof.decryptionProof);
+    await game.resolveDisclosure(gameId, proof.abiEncodedClearValues, proof.decryptionProof);
     if (valid) return;
   }
   throw new Error("deal batch rejection sampler did not produce four valid cards");
 }
 
-async function dealNextBatch(game: Awaited<ReturnType<typeof deployFixture>>["game"]) {
-  await game.dealBatch(GAME_ID);
-  await resolvePendingDealBatch(game);
+async function dealNextBatch(
+  game: Awaited<ReturnType<typeof deployFixture>>["game"],
+  gameId = GAME_ID
+) {
+  await game.dealBatch(gameId);
+  await resolvePendingDealBatch(game, false, gameId);
 }
 
 async function drawCard(
   game: Awaited<ReturnType<typeof deployFixture>>["game"],
   player: HardhatEthersSigner,
-  rejectForgedProof = false
+  rejectForgedProof = false,
+  gameId = GAME_ID
 ) {
-  await game.connect(player).drawCard(GAME_ID);
+  await game.connect(player).drawCard(gameId);
   let forgedProofChecked = false;
   for (let attempt = 0; attempt < 10; attempt++) {
-    const pending = await game.getPendingDisclosure(GAME_ID);
+    const pending = await game.getPendingDisclosure(gameId);
     expect(pending.kind).to.equal(7n);
     const proof = await publicDecrypt(pending.handle0);
     const [valid] = ethers.AbiCoder.defaultAbiCoder().decode(["bool"], proof.abiEncodedClearValues);
@@ -312,28 +317,33 @@ async function drawCard(
       await assertSampleProofRejected(game, proof, valid);
       forgedProofChecked = true;
     }
-    await game.resolveDisclosure(GAME_ID, proof.abiEncodedClearValues, proof.decryptionProof);
+    await game.resolveDisclosure(gameId, proof.abiEncodedClearValues, proof.decryptionProof);
     if (valid) return;
   }
   throw new Error("draw rejection sampler did not produce a valid card");
 }
 
-async function confirmFunding(game: Awaited<ReturnType<typeof deployFixture>>["game"], seat: number) {
-  const handle = await game.getFundingValidityHandle(GAME_ID, seat);
+async function confirmFunding(
+  game: Awaited<ReturnType<typeof deployFixture>>["game"],
+  seat: number,
+  gameId = GAME_ID
+) {
+  const handle = await game.getFundingValidityHandle(gameId, seat);
   const proof = await publicDecrypt(handle);
-  await game.confirmFunding(GAME_ID, seat, proof.abiEncodedClearValues, proof.decryptionProof);
+  await game.confirmFunding(gameId, seat, proof.abiEncodedClearValues, proof.decryptionProof);
   return Object.values(proof.clearValues)[0] as boolean;
 }
 
 async function resolveStarter(
   game: Awaited<ReturnType<typeof deployFixture>>["game"],
-  seatCount = 2
+  seatCount = 2,
+  gameId = GAME_ID
 ) {
   for (let attempt = 0; attempt < 20; attempt++) {
-    const pending = await game.getPendingDisclosure(GAME_ID);
+    const pending = await game.getPendingDisclosure(gameId);
     const proof = await publicDecrypt(pending.handle0);
     const starter = Number(Object.values(proof.clearValues)[0]);
-    await game.resolveStarter(GAME_ID, proof.abiEncodedClearValues, proof.decryptionProof);
+    await game.resolveStarter(gameId, proof.abiEncodedClearValues, proof.decryptionProof);
     if (starter < seatCount) return starter;
   }
   throw new Error("starter rejection sampler did not produce a valid seat");
@@ -1601,5 +1611,153 @@ describe("CaboGame G4", function () {
       expect(await game.getFundingStatus(GAME_ID, seat)).to.equal(4n);
     }
     await expectConfidentialBalanceZero(token, await game.getAddress());
+  });
+});
+
+describe("CaboGame duration presets", function () {
+  it("reverts for preset 3 and above with InvalidConfiguration", async function () {
+    const { game } = await deployFixture();
+    await expect(
+      game.createGame({ maxPlayers: 2, stake: STAKE, preset: 3 })
+    ).to.be.revertedWithCustomError(game, "InvalidConfiguration");
+    await expect(
+      game.createGame({ maxPlayers: 2, stake: STAKE, preset: 255 })
+    ).to.be.revertedWithCustomError(game, "InvalidConfiguration");
+  });
+
+  it("applies preset 2 (Demo) durations [30, 90, 45, 30, 30, 90] across every stage", async function () {
+    const fixture = await deployFixture([1_000n, 1_000n], {
+      drawCardValue: 5,
+      dealCardValue: 5,
+      repeatFirstThreeDealCards: true,
+    });
+    const { game, players } = fixture;
+
+    await game.createGame({ maxPlayers: 2, stake: STAKE, preset: 2 });
+    const gameId = 2n;
+
+    for (const player of players) {
+      await game.connect(player).joinGame(gameId);
+    }
+    for (let seat = 0; seat < players.length; seat++) {
+      await confirmFunding(game, seat, gameId);
+    }
+    await game.startGame(gameId);
+    for (let seat = 0; seat < players.length; seat++) {
+      await dealNextBatch(game, gameId);
+    }
+
+    // Index 0: INITIAL_PEEK = 30s
+    await resolveStarter(game, players.length, gameId);
+    let block = await ethers.provider.getBlock("latest");
+    let state = await game.getGameState(gameId);
+    expect(state.phase).to.equal(3n);
+    expect(state.deadline - BigInt(block!.timestamp)).to.equal(30n);
+
+    // Index 1: Action+Power = 90s
+    for (const player of players) {
+      await game.connect(player).markReady(gameId);
+    }
+    block = await ethers.provider.getBlock("latest");
+    state = await game.getGameState(gameId);
+    expect(state.phase).to.equal(4n);
+    expect(state.deadline - BigInt(block!.timestamp)).to.equal(90n);
+
+    // Index 2: NORMAL_SNAP = 45s
+    const activeSeat = Number(state.activeSeat);
+    const activePlayer = players[activeSeat];
+    const otherSeat = (activeSeat + 1) % players.length;
+    const otherPlayer = players[otherSeat];
+    await drawCard(game, activePlayer, false, gameId);
+    await game.connect(activePlayer).discardCard(gameId);
+    const discardPending = await game.getPendingDisclosure(gameId);
+    const discardProof = await publicDecrypt(discardPending.handle0);
+    await game.resolveDisclosure(gameId, discardProof.abiEncodedClearValues, discardProof.decryptionProof);
+    block = await ethers.provider.getBlock("latest");
+    state = await game.getGameState(gameId);
+    expect(state.phase).to.equal(8n);
+    expect(state.deadline - BigInt(block!.timestamp)).to.equal(45n);
+
+    // Index 4: AWAITING_SNAP_TRANSFER = 30s
+    const targetHand = await game.getPlayerHand(gameId, activeSeat);
+    await game.connect(otherPlayer).snap(gameId, activeSeat, 0, targetHand[0].instanceId, state.discardVersion);
+    const snapPending = await game.getPendingDisclosure(gameId);
+    const snapProof = await hre.fhevm.publicDecrypt([snapPending.handle0, snapPending.handle1]);
+    await game.resolveDisclosure(gameId, snapProof.abiEncodedClearValues, snapProof.decryptionProof);
+    block = await ethers.provider.getBlock("latest");
+    state = await game.getGameState(gameId);
+    expect(state.phase).to.equal(10n);
+    expect(state.deadline - BigInt(block!.timestamp)).to.equal(30n);
+
+    // Complete transfer and expire NORMAL_SNAP -> Index 3: CABO_DECISION = 30s
+    const sourceHand = await game.getPlayerHand(gameId, otherSeat);
+    await game.connect(otherPlayer).transferSnappedCard(gameId, 0, sourceHand[0].instanceId);
+    await time.increase(46);
+    await game.resolveTimeout(gameId);
+    block = await ethers.provider.getBlock("latest");
+    state = await game.getGameState(gameId);
+    expect(state.phase).to.equal(11n);
+    expect(state.deadline - BigInt(block!.timestamp)).to.equal(30n);
+
+    // Call CABO, finish final turn, expire NORMAL_SNAP -> Index 5: FINAL_SNAP = 90s
+    await game.connect(activePlayer).callCabo(gameId);
+    await drawCard(game, otherPlayer, false, gameId);
+    await game.connect(otherPlayer).discardCard(gameId);
+    const finalDiscardPending = await game.getPendingDisclosure(gameId);
+    const finalDiscardProof = await publicDecrypt(finalDiscardPending.handle0);
+    await game.resolveDisclosure(gameId, finalDiscardProof.abiEncodedClearValues, finalDiscardProof.decryptionProof);
+    await time.increase(46);
+    await game.resolveTimeout(gameId);
+    block = await ethers.provider.getBlock("latest");
+    state = await game.getGameState(gameId);
+    expect(state.phase).to.equal(12n);
+    expect(state.deadline - BigInt(block!.timestamp)).to.equal(90n);
+  });
+
+  it("keeps presets 0 (Standard) and 1 (Relaxed) unchanged", async function () {
+    const fixture = await deployFixture([1_000n, 1_000n], {
+      drawCardValue: 5,
+      dealCardValue: 5,
+    });
+    const { game, players } = fixture;
+
+    for (const [preset, expected] of [
+      [0, { peek: 15n, action: 40n, snap: 15n }],
+      [1, { peek: 30n, action: 60n, snap: 25n }],
+    ] as const) {
+      await game.createGame({ maxPlayers: 2, stake: STAKE, preset });
+      const gameId = (await game.nextGameId()) - 1n;
+      for (const player of players) {
+        await game.connect(player).joinGame(gameId);
+      }
+      for (let seat = 0; seat < players.length; seat++) {
+        await confirmFunding(game, seat, gameId);
+      }
+      await game.startGame(gameId);
+      for (let seat = 0; seat < players.length; seat++) {
+        await dealNextBatch(game, gameId);
+      }
+      await resolveStarter(game, players.length, gameId);
+      let block = await ethers.provider.getBlock("latest");
+      let state = await game.getGameState(gameId);
+      expect(state.deadline - BigInt(block!.timestamp)).to.equal(expected.peek);
+
+      for (const player of players) {
+        await game.connect(player).markReady(gameId);
+      }
+      block = await ethers.provider.getBlock("latest");
+      state = await game.getGameState(gameId);
+      expect(state.deadline - BigInt(block!.timestamp)).to.equal(expected.action);
+
+      const activePlayer = players[Number(state.activeSeat)];
+      await drawCard(game, activePlayer, false, gameId);
+      await game.connect(activePlayer).discardCard(gameId);
+      const pending = await game.getPendingDisclosure(gameId);
+      const proof = await publicDecrypt(pending.handle0);
+      await game.resolveDisclosure(gameId, proof.abiEncodedClearValues, proof.decryptionProof);
+      block = await ethers.provider.getBlock("latest");
+      state = await game.getGameState(gameId);
+      expect(state.deadline - BigInt(block!.timestamp)).to.equal(expected.snap);
+    }
   });
 });
