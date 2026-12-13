@@ -167,7 +167,7 @@ contract CaboGame is Escrow {
     function createGame(Config calldata config) external returns (uint256 gameId) {
         if (config.maxPlayers < 2 || config.maxPlayers > 4) revert InvalidConfiguration();
         if (config.stake < minStake || config.stake > maxStake) revert InvalidConfiguration();
-        if (config.preset > 1 || block.timestamp > type(uint64).max) revert InvalidConfiguration();
+        if (config.preset > 2 || block.timestamp > type(uint64).max) revert InvalidConfiguration();
 
         gameId = nextGameId++;
         GameTypes.Game storage game = games[gameId];
@@ -912,8 +912,10 @@ contract CaboGame is Escrow {
     function _setDurations(uint256 gameId, uint8 preset) private {
         if (preset == 0) {
             durations[gameId] = [uint64(15), 40, 15, 5, 10, 60];
-        } else {
+        } else if (preset == 1) {
             durations[gameId] = [uint64(30), 60, 25, 10, 15, 60];
+        } else {
+            durations[gameId] = [uint64(30), 90, 45, 30, 30, 90];
         }
     }
 

@@ -7,3 +7,6 @@ types/
 .env.*
 !.env.example
 dist/
+# Sepolia run state (contains tx hashes and game progress)
+*-state.json
+fhevmTemp/

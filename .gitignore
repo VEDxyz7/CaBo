@@ -62,3 +62,6 @@ wallet.json
 mnemonic.txt
 seed-phrase.txt
 .aws/
+
+# Sepolia run state
+*-state*.json
