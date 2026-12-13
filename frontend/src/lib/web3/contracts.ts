@@ -1,6 +1,6 @@
 import { Contract, Interface, JsonRpcProvider, ZeroAddress, type Provider } from "ethers";
 import exported from "./abi/cabo-game.json";
-import { PHASES, type Phase } from "@/game/types";
+import { PHASES, type Phase, type ResultView } from "@/game/types";
 import { assertSepoliaChainId } from "./wallet";
 export const gameAbi = exported.abi;
 export const gameInterface = new Interface(gameAbi);
@@ -8,6 +8,11 @@ export type Handle = `0x${string}`;
 export interface ConfirmedSlot { slot: number; handle: Handle; instanceId: bigint; occupied: boolean }
 export interface ConfirmedGame {
   mode: "live"; gameId: bigint; blockNumber: number; blockTimestamp: number; phase: Phase;
+  creator: string; preset: number; maxPlayers: number; lastProgressAt: bigint;
+  pendingResolution?: { kind: number; requestId: bigint };
+  revealProgress?: { verified: number; total: number; finalized: boolean };
+  results?: ResultView[];
+  revealedCards?: { seat: number; slot: number; instanceId: string; cardId: number }[];
   activeSeat: number; deadline: bigint; recoveryDeadline: bigint; discardVersion: bigint;
   discardCardId: number | null; currentPower: number;
   seats: { seat: number; wallet: string; ready: boolean; slots: ConfirmedSlot[] }[];
@@ -36,7 +41,25 @@ export async function readConfirmedGame(provider: Provider, address: string, gam
     return { seat, wallet: String(seatState.wallet), ready: Boolean(ready), slots: Array.from(hand as { card: Handle; instanceId: bigint; occupied: boolean }[], (slot, index) => ({ slot: index, handle: slot.card, instanceId: slot.instanceId, occupied: slot.occupied })) };
   }));
   const seats = seatRows.filter((seat): seat is NonNullable<typeof seat> => seat !== null);
-  return { mode: "live", gameId, blockNumber: block.number, blockTimestamp: block.timestamp, phase, activeSeat: Number(state.activeSeat), deadline: state.deadline, recoveryDeadline: state.recoveryDeadline, discardVersion: state.discardVersion, discardCardId: state.hasDiscard ? Number(state.discardCardId) : null, currentPower: Number(state.currentPower), seats, durations: Array.from(durations as bigint[], Number), caboCalled: Boolean(endgame.caboCalled), caboCallerSeat: Number(endgame.caboCallerSeat), finalTurnsRemaining: Number(endgame.finalTurnsRemaining) };
+  const metadata: Pick<ConfirmedGame, "pendingResolution" | "revealProgress" | "results" | "revealedCards"> = {};
+  if (["STARTER_PENDING", "PENDING_DISCLOSURE", "SNAP_VALIDATION"].includes(phase)) {
+    const pending = await contract.getPendingDisclosure(gameId, at);
+    metadata.pendingResolution = { kind: Number(pending.kind), requestId: BigInt(pending.requestId) };
+  }
+  if (phase === "FINAL_REVEAL" || phase === "FINISHED") {
+    const progress = await contract.getFinalRevealProgress(gameId, at);
+    metadata.revealProgress = { verified: Number(progress.verifiedChunkCount), total: Number(progress.chunkCount), finalized: Boolean(progress.finalized) };
+    // Never derive scores locally or show incomplete results, including four-player reveals.
+    if (progress.finalized && phase === "FINISHED") {
+      const raw = await contract.getFinalRevealResults(gameId, at);
+      metadata.results = seats.map(({ seat }) => ({ seat, score: Number(raw[0][seat]), rank: Number(raw[1][seat]), winner: Boolean(raw[2][seat]) }));
+      metadata.revealedCards = await Promise.all(Array.from({ length: Number(progress.cardCount) }, async (_, index) => {
+        const card = await contract.getRevealedCard(gameId, index, at);
+        return { seat: Number(card.seat), slot: Number(card.slot), instanceId: String(card.instanceId), cardId: Number(card.cardId) };
+      }));
+    }
+  }
+  return { mode: "live", creator: String(state.creator), preset: Number(state.preset), maxPlayers: Number(state.maxPlayers), lastProgressAt: BigInt(state.lastProgressAt), ...metadata, gameId, blockNumber: block.number, blockTimestamp: block.timestamp, phase, activeSeat: Number(state.activeSeat), deadline: state.deadline, recoveryDeadline: state.recoveryDeadline, discardVersion: state.discardVersion, discardCardId: state.hasDiscard ? Number(state.discardCardId) : null, currentPower: Number(state.currentPower), seats, durations: Array.from(durations as bigint[], Number), caboCalled: Boolean(endgame.caboCalled), caboCallerSeat: Number(endgame.caboCallerSeat), finalTurnsRemaining: Number(endgame.finalTurnsRemaining) };
 }
 export function createReadProvider(rpcUrl: string): JsonRpcProvider { return new JsonRpcProvider(rpcUrl, undefined, { batchMaxCount: 1 }); }
 /** Callers also poll/refresh: several source transitions have no dedicated event. */

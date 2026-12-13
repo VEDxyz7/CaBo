@@ -47,12 +47,12 @@ describe("CABO routes", () => {
     fireEvent.click(screen.getByRole("button", { name: "Leave preview room" }));
     expect(screen.getByRole("button", { name: "Join preview room" })).toBeEnabled();
   });
-  it("keeps live mode separate, unconfigured and free of simulated results", () => {
+  it("keeps live mode read-only and free of simulated results", () => {
     render(<WalletSession><LiveClient/></WalletSession>);
     expect(screen.getByRole("button", { name: "Read public state" })).toBeDisabled();
-    expect(screen.getByText("No game transactions enabled.")).toBeVisible();
+    expect(screen.getByText("Game entry requires a contract update.")).toBeVisible();
     expect(screen.queryByRole("button", { name: /Draw a card/ })).not.toBeInTheDocument();
-    expect(screen.getByText("H1")).toBeVisible();
-    expect(screen.getByText("H4")).toBeVisible();
+    expect(screen.getByText(/requires token stakes/)).toBeVisible();
+    expect(screen.getByText("Disabled · funding dependency")).toBeVisible();
   });
 });

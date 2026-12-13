@@ -1,8 +1,11 @@
 # Security and confidentiality
 
+> **Integration status — 2026-12-14:** [Current capabilities and evidence](../frontend/INTEGRATION_STATUS.md) supersede historical implementation-status statements below. Practice is implemented; PR #4 frontend resources and deployment JSON are integrated without Solidity/ABI changes. Real Sepolia reads, shared table/results and scoped initial private views are connected. Mandatory staking/payouts in the deployed contract block free-to-play gameplay, so all application game transactions (including timeout/reveal/recovery writes) remain disabled. Sepolia ETH pays blockchain gas; local practice needs none. The original gameplay rules and unresolved security findings remain in force.
+
+
 > **Practice scope update — 2026-12-11:** The user explicitly authorized a complete local TypeScript engine for offline, free-to-play bot matches. Earlier no-TypeScript-engine language below remains applicable to authoritative on-chain gameplay, not this separate practice mode. Approved gameplay semantics remain unchanged. Practice-only conventions and current implementation evidence are in [the practice guide](../frontend/PRACTICE.md); historical implementation-status statements below are not current verification.
 
-Status: requirements/threat model, **not an audit or implemented protection**. Only the frontend scaffold exists; no game/FHE/wallet/token implementation or contract is claimed. Verify exact FHE APIs and supported ERC-7984 implementation during later authorized work using [Zama documentation](https://docs.zama.org/protocol) and [ERC-7984](https://eips.ethereum.org/EIPS/eip-7984).
+Status: requirements/threat model, **not a security audit**. Frontend/practice and backend contracts exist; read-only Sepolia integration is implemented. Full contract confidentiality/liveness/capacity assurances remain unverified. Verify exact FHE APIs and supported ERC-7984 implementation during later authorized work using [Zama documentation](https://docs.zama.org/protocol) and [ERC-7984](https://eips.ethereum.org/EIPS/eip-7984).
 
 ## Threat model and isolation
 
@@ -59,7 +62,7 @@ No maximum hand cap is approved. Resolve gas/storage/final-reveal strategy witho
 
 ## Timeouts and liveness
 
-Standard active budgets: initial peek 15; draw/action/power 40 total; normal snaps 15; CABO/continue 5; transfer additional 10; final snaps 60 seconds. Early action completion starts snaps immediately. All durations configurable; accelerated values undecided. Approved pauses/transfers extend wall time beyond the 60-second base turn.
+Standard active budgets: initial peek 15; draw/action/power 40 total; normal snaps 15; CABO/continue 5; transfer additional 10; final snaps 60 seconds. Early action completion starts snaps immediately. All durations configurable; Demo preset 2 is 30/90/45/30/30/90. Approved pauses/transfers extend wall time beyond the 60-second base turn.
 
 Pause the enclosing snap budget during transfer while the ten-second source selector runs. Secure valid pending decryption can pause its relevant budget; avoid nested double-counting and budget resets. Sequential transfers can extend total elapsed time; test both safety and eventual progress.
 
@@ -95,4 +98,4 @@ These are future acceptance tests, not tests run in this documentation task.
 
 ## Known limitations
 
-No gameplay/token implementation has been validated or audited. Local plaintext/FHE mocks are not proof of live confidentiality. Authorized viewers can remember/share data; public metadata can be tracked. Gas, hand growth, relayer latency and sequential extra windows affect liveness. Secure observability of private completion, recovery exhaustion and T02 branches need design. ERC-7984 implementation/version support and token configuration must be verified before coding. None of these concerns authorizes changing approved rules or adding real funds.
+Frontend tests and public deployment reads do not constitute a contract security audit or validation of every gameplay/token invariant. Local plaintext/FHE mocks are not proof of live confidentiality. Authorized viewers can remember/share data; public metadata can be tracked. Gas, hand growth, relayer latency and sequential extra windows affect liveness. Secure observability of private completion, recovery exhaustion and T02 branches need design. ERC-7984 implementation/version support and token configuration must be verified before coding. None of these concerns authorizes changing approved rules or adding real funds.

@@ -1,4 +1,7 @@
 import { getAddress } from "ethers";
+import deployment from "../../../../backend/deployments/sepolia.json";
+
+export const SEPOLIA_DEPLOYMENT = deployment;
 export const LIVE_BLOCKERS = [
   { id: "H1", title: "Free-to-play entry is blocked", detail: "The current contract requires token funding and computes outcome-linked payouts. CABO's approved frontend has no funding or payout flow." },
   { id: "H2", title: "Disclosure cancellation can expose cards", detail: "A cancelled public disclosure can leave an occupied card publicly decryptable. No recovery transaction is offered here." },
@@ -7,7 +10,7 @@ export const LIVE_BLOCKERS = [
 ] as const;
 export interface LiveConfig { gameAddress: string | null; rpcUrl: string | null; deploymentVerified: false; writesEnabled: false }
 export function readLiveConfig(env: Record<string, string | undefined>): LiveConfig {
-  const value = env.NEXT_PUBLIC_GAME_ADDRESS?.trim();
+  const value = env.NEXT_PUBLIC_GAME_ADDRESS?.trim() || deployment.gameAddress;
   let gameAddress: string | null = null;
   if (value) {
     if (!/^0x[\da-fA-F]{40}$/.test(value) || /^0x0{40}$/i.test(value)) throw new Error("Game address must be a nonzero 20-byte address.");
@@ -15,8 +18,10 @@ export function readLiveConfig(env: Record<string, string | undefined>): LiveCon
   }
   const rpcUrl = env.NEXT_PUBLIC_SEPOLIA_RPC_URL?.trim() || null;
   if (rpcUrl && !/^https?:\/\//.test(rpcUrl)) throw new Error("The read-only RPC URL must use HTTP or HTTPS.");
+  if (deployment.chainId !== 11155111) throw new Error("Deployment configuration must target Sepolia.");
+  if (gameAddress !== getAddress(deployment.gameAddress)) throw new Error("Game address must match backend/deployments/sepolia.json.");
   return { gameAddress, rpcUrl, deploymentVerified: false, writesEnabled: false };
 }
 export function assertLiveWritesAllowed(): never {
-  throw new Error("Live gameplay is blocked: mandatory funding, unverified deployment and unresolved backend findings. Preview never sends transactions.");
+  throw new Error("Live gameplay is blocked: mandatory funding and outcome-linked payouts in the deployed contract. Preview never sends transactions.");
 }

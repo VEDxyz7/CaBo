@@ -1,8 +1,8 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { Contract, JsonRpcProvider, Wallet, getAddress } from "ethers";
-import type { Eip1193Provider, Provider } from "ethers";
+import { Contract, JsonRpcProvider } from "ethers";
+import type { Provider } from "ethers";
 import { readLiveConfig } from "../src/lib/web3/config";
 import { gameAbi } from "../src/lib/web3/contracts";
 import type { ConnectedWallet } from "../src/lib/web3/wallet";
@@ -14,22 +14,15 @@ import {
   type TokenConfiguration,
 } from "../src/lib/web3/token";
 import {
-  createZamaFheClient,
-  type RelayerSdkWebModule,
   type ZamaFheClient,
 } from "../src/lib/web3/zama";
 import {
+  createLiveReadAdapter,
   createLiveLobbyAdapter,
   type AutoResolveProgress,
   type LiveTxResult,
 } from "../src/game/adapters/live";
 
-const DEFAULT_SEPOLIA_GAME = "0xcD3e964f3168f1BD3018FC44323Df1A4F1b703Ae";
-const DEFAULT_TOKEN_CONFIG: TokenConfiguration = {
-  wrapperAddress: "0x4E7B06D78965594eB5EF5414c357ca21E1554491",
-  underlyingAddress: "0xa7dA08FafDC9097Cc0E7D4f113A61e31d7e8e9b0",
-  registryAddress: "0x2f0750Bbb0A246059d80e94c454586a7F27a128e",
-};
 const STATE_PATH = resolve(process.cwd(), "live-e2e-state.json");
 
 export interface LiveE2EState {
@@ -163,23 +156,6 @@ function loadState(path: string): LiveE2EState {
 
 function saveState(path: string, state: LiveE2EState): void {
   writeFileSync(path, `${JSON.stringify(state, null, 2)}\n`, "utf8");
-}
-
-function makeConnectedWallet(
-  wallet: Wallet,
-  provider: JsonRpcProvider,
-): ConnectedWallet {
-  const eip1193Provider: Eip1193Provider = {
-    request: async ({ method, params }) =>
-      provider.send(method, Array.isArray(params) ? params : []),
-  };
-  return {
-    info: { uuid: wallet.address, name: "NodeWallet", icon: "", rdns: "node.wallet" },
-    address: getAddress(wallet.address),
-    provider: provider as unknown as ConnectedWallet["provider"],
-    signer: wallet as unknown as ConnectedWallet["signer"],
-    eip1193Provider: eip1193Provider as ConnectedWallet["eip1193Provider"],
-  };
 }
 
 export interface LiveE2EDeps {
@@ -432,37 +408,24 @@ export async function runLiveE2E(deps: LiveE2EDeps): Promise<LiveE2EState> {
   return state;
 }
 
+/** Network CLI intentionally supports reads only. The legacy full-flow driver above is
+ * retained for the teammate's offline fixtures; it must not be run against this deployment. */
 export async function main() {
-  const rpcUrl = process.env.SEPOLIA_RPC_URL?.trim();
-  const pk1 = process.env.PLAYER1_PRIVATE_KEY?.trim();
-  const pk2 = process.env.PLAYER2_PRIVATE_KEY?.trim();
-  if (!rpcUrl || !pk1 || !pk2) {
-    throw new Error("SEPOLIA_RPC_URL, PLAYER1_PRIVATE_KEY, and PLAYER2_PRIVATE_KEY are required");
+  if (!process.argv.includes("--read-only")) {
+    throw new Error("Live E2E transactions disabled: mandatory funding and payouts. Use --read-only with SEPOLIA_RPC_URL and LIVE_GAME_ID; no wallet keys are needed.");
   }
-  const config = readLiveConfig({
-    NEXT_PUBLIC_GAME_ADDRESS: process.env.NEXT_PUBLIC_GAME_ADDRESS || DEFAULT_SEPOLIA_GAME,
-    NEXT_PUBLIC_SEPOLIA_RPC_URL: rpcUrl,
-  });
-  const gameAddress = config.gameAddress!;
-  const provider = new JsonRpcProvider(rpcUrl);
-  const wallet1 = makeConnectedWallet(new Wallet(pk1, provider), provider);
-  const wallet2 = makeConnectedWallet(new Wallet(pk2, provider), provider);
-
-  const sdk = (await import("@zama-fhe/relayer-sdk/node")) as unknown as RelayerSdkWebModule;
-  const fhe1 = createZamaFheClient({ wallet: wallet1, sdk, network: rpcUrl });
-  const fhe2 = createZamaFheClient({ wallet: wallet2, sdk, network: rpcUrl });
-  const adapter1 = createLiveLobbyAdapter({ wallet: wallet1, fheClient: fhe1, gameAddress });
-  const adapter2 = createLiveLobbyAdapter({ wallet: wallet2, fheClient: fhe2, gameAddress });
-
-  const finalState = await runLiveE2E({
-    provider,
-    wallets: [wallet1, wallet2],
-    fheClients: [fhe1, fhe2],
-    adapters: [adapter1, adapter2],
-    tokenConfig: DEFAULT_TOKEN_CONFIG,
-    gameAddress,
-  });
-  console.log(JSON.stringify({ liveE2ECompleted: true, step: finalState.step, gameId: finalState.gameId }));
+  const rpcUrl = process.env.SEPOLIA_RPC_URL?.trim();
+  const id = process.env.LIVE_GAME_ID?.trim();
+  if (!rpcUrl || !id || !/^[1-9]\d{0,30}$/.test(id)) throw new Error("SEPOLIA_RPC_URL and a positive LIVE_GAME_ID are required for public reads.");
+  const config = readLiveConfig({ NEXT_PUBLIC_SEPOLIA_RPC_URL: rpcUrl });
+  const provider = new JsonRpcProvider(config.rpcUrl!, undefined, { batchMaxCount: 1 });
+  try {
+    const game = await createLiveReadAdapter(provider).readGameState(BigInt(id));
+    console.log(JSON.stringify({ readOnly: true, gameId: id, phase: game.phase, preset: game.preset,
+      block: game.blockNumber, blockTimestamp: game.blockTimestamp, deadline: game.deadline.toString(),
+      players: game.seats.length, maxPlayers: game.maxPlayers, revealProgress: game.revealProgress,
+      results: game.results, transactionsSent: 0 }));
+  } finally { provider.destroy(); }
 }
 
 const isEntrypoint =

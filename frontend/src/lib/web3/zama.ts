@@ -58,6 +58,7 @@ export interface ZamaClientOptions {
   readonly sdk?: RelayerSdkWebModule;
   readonly network?: Eip1193Provider | string;
   readonly durationDays?: number;
+  readonly onPrivateProgress?: (stage: "wallet" | "decrypting") => void;
   readonly wasmUrls?: {
     readonly tfheParams?: string | URL;
     readonly kmsParams?: string | URL;
@@ -65,6 +66,7 @@ export interface ZamaClientOptions {
 }
 
 export interface ZamaFheClient extends FheClientPort {
+  initialize?(): Promise<void>;
   publicDecryptWithClear(handles: readonly Handle[]): Promise<RelayerPublicDecryptResult>;
   userDecryptHandles(contractAddress: string, handles: readonly Handle[]): Promise<ReadonlyMap<Handle, bigint>>;
 }
@@ -155,6 +157,7 @@ export function createZamaFheClient(options: ZamaClientOptions): ZamaFheClient {
     const startTimestamp = Math.floor(Date.now() / 1000);
     const contractAddresses = [contractAddress];
     const eip712 = instance.createEIP712(publicKey, contractAddresses, startTimestamp, durationDays);
+    options.onPrivateProgress?.("wallet");
     const signature = await wallet.signer.signTypedData(
       eip712.domain,
       { UserDecryptRequestVerification: eip712.types.UserDecryptRequestVerification },
@@ -162,6 +165,7 @@ export function createZamaFheClient(options: ZamaClientOptions): ZamaFheClient {
     );
 
     const pairs = handles.map((handle) => ({ handle, contractAddress }));
+    options.onPrivateProgress?.("decrypting");
     const results = await instance.userDecrypt(
       pairs,
       privateKey,
@@ -177,7 +181,7 @@ export function createZamaFheClient(options: ZamaClientOptions): ZamaFheClient {
     for (const handle of handles) {
       const raw = results[handle];
       if (raw === undefined) {
-        throw new Error(`Missing decrypted value for handle ${handle}`);
+        throw new Error("Private decryption returned an incomplete result");
       }
       mapped.set(handle, typeof raw === "boolean" ? (raw ? 1n : 0n) : BigInt(raw));
     }
@@ -196,6 +200,7 @@ export function createZamaFheClient(options: ZamaClientOptions): ZamaFheClient {
   };
 
   return {
+    initialize: async () => { await getInstance(); },
     publicDecrypt,
     publicDecryptWithClear,
     privateDecrypt,

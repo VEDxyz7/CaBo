@@ -1,21 +1,20 @@
 # CABO Live Frontend Integration Guide
 
+> **Application scope — 2026-12-14:** This guide records the incoming backend adapter contract, not authorization to enable its economic flow. The deployed contract requires positive stakes and confirmed funding. The application exposes only `createLiveReadAdapter(provider).readGameState(gameId)` and scoped initial private viewing. All game writes, timeout/recovery resolution, funding, operator approval and payout flows remain disconnected. See [INTEGRATION_STATUS.md](INTEGRATION_STATUS.md) for current implementation and evidence. Backend/Solidity and ABI files are unchanged.
+
 For Developer A. All adapters are UI-agnostic and live in:
 - [src/lib/web3/token.ts](src/lib/web3/token.ts)
 - [src/lib/web3/zama.ts](src/lib/web3/zama.ts)
 - [src/game/adapters/live.ts](src/game/adapters/live.ts)
 - [src/game/cards.ts](src/game/cards.ts)
 
-Addresses are never hardcoded in components: `live.ts` reads `NEXT_PUBLIC_GAME_ADDRESS` via `readLiveConfig` in `src/lib/web3/config.ts`.
+Addresses are never hardcoded in components/adapters. `readLiveConfig` imports `backend/deployments/sepolia.json`; a legacy address argument must match that configuration. Only the optional public RPC URL is supplied through the environment.
 
 ---
 
 ## 1. Deployed Sepolia Configuration & Presets
 
-- **Game contract (`CaboGame`):** `0xcD3e964f3168f1BD3018FC44323Df1A4F1b703Ae` (Sepolia chainId `11155111`)
-- **Token (`cUSDTMock` ERC-7984 wrapper):** `0x4E7B06D78965594eB5EF5414c357ca21E1554491` (6 decimals)
-- **Underlying mock USDT:** `0xa7dA08FafDC9097Cc0E7D4f113A61e31d7e8e9b0`
-- **Wrapper registry:** `0x2f0750Bbb0A246059d80e94c454586a7F27a128e`
+- **Game and token addresses:** read `gameAddress` and `tokenAddress` from [the deployment JSON](../backend/deployments/sepolia.json), chainId `11155111`. No underlying/registry addresses are present there; do not infer or hardcode them. Their token setup is not connected to the application.
 - **Recommended live preset:** `preset = 2` ("Demo": peek `30 s`, action+power `90 s`, normal snap `45 s`, CABO decision `30 s`, snap transfer `30 s`, final snap `90 s`).
 
 ---
@@ -78,8 +77,8 @@ Wallet `eth_estimateGas` values are too low for FHEVM calls. `computeLiveGasLimi
 ## 4. Auto-Resolver Progress States (`executeWithAutoResolve`)
 
 `AutoResolveProgress.stage` emits:
-- `"sent"` — action transaction submitted to wallet/RPC
-- `"confirming"` — waiting for action receipt (`txHash` available)
+- `"sent"` — action runner entered; this precedes the wallet request, not proof of submission
+- `"confirming"` — incoming implementation emits this after `runAction` returns (`txHash` available). Because its transaction helper already waits for a receipt, this callback is late; future write UI must use actual `onTransactionState` wallet/submitted/confirmed events to render the receipt wait.
 - `"decrypting"` — calling Zama relayer `publicDecrypt` for pending handles (`pendingKind`, `attempt`)
 - `"resolving"` — submitting `resolveDisclosure` or `resolveStarter` proof transaction
 - `"done"` — contract exited pending disclosure/starter phases
@@ -110,13 +109,13 @@ Decode revert data with `gameInterface.parseError(data)` (`src/lib/web3/contract
 
 ---
 
-## 7. Type Mismatches in `src/game/types.ts` & `src/game/adapters/preview.ts`
+## 7. Shared Type Integration
 
-1. **`GameView.mode`** (`types.ts:21`): typed as `"preview" | "practice"`, omitting `"live"` (whereas `ConfirmedGame.mode` in `contracts.ts:10` is `"live"`). **Fix:** widen to `"preview" | "practice" | "live"`.
-2. **Lobby & funding metadata missing from `GameView` / `PlayerView`** (`types.ts:7-43`): no `stake`, `pot`, `preset`, `maxPlayers`, or per-seat `fundingStatus`. **Fix:** add optional `stake?: bigint`, `preset?: number`, `maxPlayers?: number`, and `fundingStatus?: FundingStatus` on `PlayerView`.
-3. **`ResultView` missing payout fields** (`types.ts:19`): only `{ seat, score, rank, winner }`, no `payout` or `payoutClaimed`. **Fix:** add optional `payout?: bigint` and `payoutClaimed?: boolean`.
-4. **Hardcoded Standard clocks** (`types.ts:45` `STANDARD_CLOCKS`, `preview.ts:36` `clocks`): only `preset 0` (`15/40/15/5/10/60`), no `preset 1` (Relaxed) or `preset 2` (Demo `30/90/45/30/30/90`). **Fix:** add `PRESET_CLOCKS` keyed by `0 | 1 | 2` and read live `durations` from `getDurations(gameId)`.
-5. **`PreviewAction` coupled to storyboard frames** (`types.ts:10-18`): requires `next: string` frame ID. **Fix:** allow `next?: string` or introduce a `LiveAction` union for on-chain operations.
+1. `GameView.mode` now supports `"preview" | "practice" | "live"`.
+2. Non-economic optional live fields include `preset`, `maxPlayers`, creator, block number/timestamp, deadlines, pending resolution, transaction progress and spectator status. Existing `PlayerView.wallet` and stable seat/slot identities are reused. Stake, pot and funding metadata are not exposed to the shared UI.
+3. `ResultView` retains signed score, rank and winner. The reader maps finalized on-chain results by seat; no payout or claim fields are exposed.
+4. `PRESET_CLOCKS` records the documented presets, but live countdown duration comes from `getDurations`; its remaining time comes from the mined block timestamp and absolute deadline. Practice and preview retain their existing clocks.
+5. `PreviewAction.next` remains required for storyboards. Read-only live projections return an empty actions array. A future gameplay action union must be designed only when a supported free-to-play deployment exists; no fake storyboard destination is used for live operations.
 
 ---
 
@@ -145,4 +144,12 @@ Single-threaded initialization works without `COOP`/`COEP` headers. If you want 
 
 ## 9. Live Sepolia E2E Script (`npm run live:e2e`)
 
-Run `SEPOLIA_RPC_URL=... PLAYER1_PRIVATE_KEY=... PLAYER2_PRIVATE_KEY=... npm run live:e2e` from `frontend/` to drive a full 2-player `preset: 2` game on Sepolia through `token.ts`, `zama.ts`, and `live.ts` (resumable via `live-e2e-state.json`).
+The incoming full-flow driver includes token funding and payout claims. It is retained only for offline mocked compatibility tests. Its network CLI is disabled by default; do not run it against Sepolia.
+
+The supported smoke test is public and read-only:
+
+```sh
+SEPOLIA_RPC_URL=https://ethereum-sepolia-rpc.publicnode.com LIVE_GAME_ID=1 npm run live:e2e -- --read-only
+```
+
+No wallet keys, signatures, token approvals or transactions are used. The CLI reads all addresses from the deployment configuration. The incoming progress callbacks and explicit gas limits are retained for a future separately authorized free-to-play deployment; they are not wired to funded-game action controls.

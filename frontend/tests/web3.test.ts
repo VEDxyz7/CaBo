@@ -1,15 +1,15 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { assertLiveWritesAllowed, readLiveConfig } from "@/lib/web3/config";
+import { SEPOLIA_DEPLOYMENT, assertLiveWritesAllowed, readLiveConfig } from "@/lib/web3/config";
 import { assertSepoliaChainId, discoverWallets } from "@/lib/web3/wallet";
 import { gameAbi, gameInterface, encodeGameplayOperation } from "@/lib/web3/contracts";
 import { createDecryptionGateway, privateContextKey, type DecryptionContext, type FheClientPort } from "@/lib/web3/fhe";
 import { trackTransaction, type TransactionState } from "@/lib/web3/lifecycle";
 import type { TransactionResponse } from "ethers";
 describe("live integration boundary", () => {
-  it("has no default address and never enables live writes from configuration", () => {
-    expect(readLiveConfig({})).toEqual({ gameAddress: null, rpcUrl: null, deploymentVerified: false, writesEnabled: false });
+  it("loads the deployment configuration and never enables live writes", () => {
+    expect(readLiveConfig({})).toEqual({ gameAddress: SEPOLIA_DEPLOYMENT.gameAddress, rpcUrl: null, deploymentVerified: false, writesEnabled: false });
     expect(() => assertLiveWritesAllowed()).toThrow("mandatory funding");
     expect(() => readLiveConfig({ NEXT_PUBLIC_GAME_ADDRESS: "0x1234" })).toThrow();
     expect(() => readLiveConfig({ NEXT_PUBLIC_GAME_ADDRESS: "0x0000000000000000000000000000000000000000" })).toThrow();

@@ -1,7 +1,7 @@
 import { Contract, ZeroAddress, getAddress } from "ethers";
 import type { Provider, TransactionResponse } from "ethers";
 import { readLiveConfig, type LiveConfig } from "@/lib/web3/config";
-import { gameAbi, gameInterface, type Handle } from "@/lib/web3/contracts";
+import { readConfirmedGame, gameAbi, gameInterface, type Handle } from "@/lib/web3/contracts";
 import type { FheClientPort } from "@/lib/web3/fhe";
 import { trackTransaction, type TransactionState } from "@/lib/web3/lifecycle";
 import { assertSepoliaChainId, type ConnectedWallet } from "@/lib/web3/wallet";
@@ -687,4 +687,11 @@ export function createLiveLobbyAdapter(options: LiveAdapterOptions) {
     resolveAllFinalRevealChunks,
     executeWithAutoResolve,
   };
+}
+
+/** The application exposes only this capability set while H1 mandatory funding remains.
+ * No signer, transaction method, public decryption or economic action is returned. */
+export function createLiveReadAdapter(provider: Provider) {
+  const address = readLiveConfig({}).gameAddress!;
+  return { gameAddress: address, readGameState: (gameId: bigint) => readConfirmedGame(provider, address, gameId) };
 }

@@ -6,7 +6,7 @@ export function isSelectable(key: string, groups: readonly (readonly string[])[]
   return groups[selections.length]?.includes(key) ?? false;
 }
 function PlayerHand({ player, view, position, selections, targets, onSelect }: { player: PlayerView; view: GameView; position: string; selections: Selection[]; targets: readonly (readonly string[])[]; onSelect?: (selection: Selection) => void }) {
-  const local = player.seat === view.viewer;
+  const local = player.seat === view.viewer && !view.spectator;
   const count = player.slots.filter(slot => slot.occupied).length;
   const active = view.activeSeat === player.seat && !["FINAL_REVEAL", "FINISHED"].includes(view.phase);
   return <section className={`player-seat seat-${position} ${local ? "local-seat" : "opponent-seat"} ${active ? "is-active-player" : ""}`} aria-label={player.name === "You" ? "Your hand" : `${player.name}'s hand`}>
@@ -24,7 +24,7 @@ function PlayerHand({ player, view, position, selections, targets, onSelect }: {
 export function GameTable({ view, selections = [], targets = [], onSelect, onDraw, decorative = false }: { view: GameView; selections?: Selection[]; targets?: readonly (readonly string[])[]; onSelect?: (selection: Selection) => void; onDraw?: () => void; decorative?: boolean }) {
   const opponents = view.players.filter(player => player.seat !== view.viewer).sort((a, b) => ((a.seat - view.viewer + view.players.length) % view.players.length) - ((b.seat - view.viewer + view.players.length) % view.players.length));
   const positions = opponents.length === 1 ? ["north"] : opponents.length === 2 ? ["north-west", "north-east"] : ["west", "north", "east"];
-  const local = view.players.find(player => player.seat === view.viewer)!;
+  const local = view.players.find(player => player.seat === view.viewer);
   return <div className={`game-table players-${view.players.length} ${decorative ? "decorative-table" : ""}`}>
     <div className="felt-surface" aria-hidden="true"><div className="felt-inner"/><div className="table-watermark">CABO</div></div>
     {opponents.map((player, index) => <PlayerHand key={player.seat} player={player} view={view} position={positions[index]} selections={selections} targets={targets} onSelect={onSelect}/>)}
@@ -32,7 +32,7 @@ export function GameTable({ view, selections = [], targets = [], onSelect, onDra
       {(view.drawn || !decorative) && <div className="drawn-card" aria-label="Private draw area"><PlayingCard key={view.drawn ? `draw-${view.discardVersion}` : "no-draw"} card={view.drawn ?? { visibility: "hidden" }} occupied={Boolean(view.drawn)}/><span><Icon name="eye" size={12}/>{view.drawn?.visibility === "private" ? "Only you can see this" : "Private draw"}</span></div>}
       {view.caboCaller !== undefined && <div className="final-round-pill"><span>◇</span>{view.finalTurns ? `${view.finalTurns} final ${view.finalTurns === 1 ? "turn" : "turns"} left` : "Final round"}</div>}
     </div>
-    <PlayerHand player={local} view={view} position="south" selections={selections} targets={targets} onSelect={onSelect}/>
+    {local && <PlayerHand player={local} view={view} position="south" selections={selections} targets={targets} onSelect={onSelect}/>}
     {!decorative && <div className="table-corner-note"><Icon name="lock" size={13}/><span>{view.mode === "practice" ? "Local practice · remember what you see" : "Hidden until a permitted view"}</span></div>}
   </div>;
 }

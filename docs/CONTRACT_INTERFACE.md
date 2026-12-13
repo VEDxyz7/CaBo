@@ -1,8 +1,11 @@
 # Draft contract interface
 
+> **Integration status — 2026-12-14:** [Current capabilities and evidence](../frontend/INTEGRATION_STATUS.md) supersede historical implementation-status statements below. Practice is implemented; PR #4 frontend resources and deployment JSON are integrated without Solidity/ABI changes. Real Sepolia reads, shared table/results and scoped initial private views are connected. Mandatory staking/payouts in the deployed contract block free-to-play gameplay, so all application game transactions (including timeout/reveal/recovery writes) remain disabled. Sepolia ETH pays blockchain gas; local practice needs none. The original gameplay rules and unresolved security findings remain in force.
+
+
 > **Practice scope update — 2026-12-11:** The user explicitly authorized a complete local TypeScript engine for offline, free-to-play bot matches. Earlier no-TypeScript-engine language below remains applicable to authoritative on-chain gameplay, not this separate practice mode. Approved gameplay semantics remain unchanged. Practice-only conventions and current implementation evidence are in [the practice guide](../frontend/PRACTICE.md); historical implementation-status statements below are not current verification.
 
-**Provisional ABI — both developers must finalize signatures, events, models, encrypted types and decryption flows (O14).** Gameplay semantics in [GAME_RULES.md](GAME_RULES.md) are finalized; draft operation names/encodings do not reopen them. No contract or token functionality is implemented.
+**Conceptual interface reference.** Exact implemented signatures are in the unchanged `frontend/src/lib/web3/abi/cabo-game.json` and incoming [LIVE_INTEGRATION.md](../frontend/LIVE_INTEGRATION.md). The semantic proposals below do not override that implementation. Gameplay policy is finalized; funded contract entry remains incompatible with it.
 
 ## Authority and common agreement
 

@@ -1,5 +1,7 @@
 # Integration Notes
 
+**Application scope:** use [the current integration report](../frontend/INTEGRATION_STATUS.md). Incoming transaction instructions below are backend reference only; no funded-game transactions are exposed. `live.ts` gas minimums take precedence over the older observed-gas table (including dealBatch 10M, drawCard 3.3M and final-snap timeout 5.7M).
+
 For general contract boundary and token-flow notes, see [backend/INTEGRATION_NOTES.md](../backend/INTEGRATION_NOTES.md).
 
 ## Timer Presets (Demo `preset == 2` added 2026-12-12)

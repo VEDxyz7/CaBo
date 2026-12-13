@@ -1,8 +1,11 @@
 # Architecture
 
+> **Integration status — 2026-12-14:** [Current capabilities and evidence](../frontend/INTEGRATION_STATUS.md) supersede historical implementation-status statements below. Practice is implemented; PR #4 frontend resources and deployment JSON are integrated without Solidity/ABI changes. Real Sepolia reads, shared table/results and scoped initial private views are connected. Mandatory staking/payouts in the deployed contract block free-to-play gameplay, so all application game transactions (including timeout/reveal/recovery writes) remain disabled. Sepolia ETH pays blockchain gas; local practice needs none. The original gameplay rules and unresolved security findings remain in force.
+
+
 > **Practice scope update — 2026-12-11:** The user explicitly authorized a complete local TypeScript engine for offline, free-to-play bot matches. Earlier no-TypeScript-engine language below remains applicable to authoritative on-chain gameplay, not this separate practice mode. Approved gameplay semantics remain unchanged. Practice-only conventions and current implementation evidence are in [the practice guide](../frontend/PRACTICE.md); historical implementation-status statements below are not current verification.
 
-Status: approved gameplay semantics and Solidity/FHE architecture; implementation is still future work. Only the Phase 2A frontend scaffold/temporary page exists. Exact ABI, event payloads, encrypted types and decryption/recovery mechanisms remain joint O14 design. Current task is documentation only.
+Status: implemented cinematic frontend and separate practice engine; Sepolia read integration uses the existing ethers wallet layer and incoming Relayer SDK 0.4.1. Exact supported interfaces are in the unchanged ABI and LIVE_INTEGRATION.md. Security/recovery changes still require backend coordination.
 
 ## Authority and team boundaries
 
@@ -17,13 +20,13 @@ TypeScript supports components, shared/view models, UI state, contract interacti
 | Concern | Planned tools / boundary |
 | --- | --- |
 | UI/shared models/mock states | `frontend/`; Next.js, React, TypeScript, Tailwind CSS |
-| Contract interaction | Wagmi, Viem, RainbowKit, compatible testnet wallet |
-| FHE/private results | Zama FHEVM and Relayer SDK; exact versions/APIs to verify |
-| Authoritative engine | `contracts/`; Solidity, Hardhat; TypeScript may drive tests of Solidity |
+| Contract interaction | Existing ethers 6.17 wallet/signers, EIP-6963 discovery and Sepolia-only providers |
+| FHE/private results | Zama FHEVM and incoming Relayer SDK 0.4.1; deployment-specific verification in the integration report |
+| Authoritative engine | `backend/contracts/`; Solidity, Hardhat; TypeScript may drive tests of Solidity |
 | Included standalone token feature | Sepolia ERC-7984 mock cUSDT; confidential balance displays and transfers |
 | Network/hosting | Ethereum Sepolia / Vercel; no deployment performed |
 
-Frontend versions are already pinned. Blockchain/FHE/token versions remain unselected; verify against [Zama documentation](https://docs.zama.org/protocol) and [ERC-7984](https://eips.ethereum.org/EIPS/eip-7984) before later implementation. No backend/database is initially required without a clear need.
+Frontend versions are already pinned. The incoming Relayer SDK is pinned at 0.4.1; verify future version changes against [Zama documentation](https://docs.zama.org/protocol) and [ERC-7984](https://eips.ethereum.org/EIPS/eip-7984) before later implementation. No backend/database is initially required without a clear need.
 
 ```mermaid
 flowchart LR
@@ -98,7 +101,7 @@ CABO is callable only in the post-normal-snap `CABO_DECISION` stage, once, by th
 
 ## Clock and asynchronous request lifecycle
 
-Standard budgets: initial peek 15 seconds; action/draw/power together at most 40; normal snaps 15; CABO/continue 5; transfer selection additional 10; separate final snaps 60. Early action/power completion starts the normal snap budget immediately. All durations configurable; accelerated demo values remain open. Base turn maximum 60 excludes approved pauses and transfer windows.
+Standard budgets: initial peek 15 seconds; action/draw/power together at most 40; normal snaps 15; CABO/continue 5; transfer selection additional 10; separate final snaps 60. Early action/power completion starts the normal snap budget immediately. All durations configurable; Demo preset 2 uses 30/90/45/30/30/90 seconds. Base turn maximum 60 excludes approved pauses and transfer windows.
 
 A valid pending decryption pauses its relevant clock and completion resumes saved remaining time. Transfer selection pauses the enclosing normal/final snap clock, not its own separate selection budget. Nested valid decryption pauses must not double-count elapsed time or restart budgets. Only the secure contract-recognized request/completion mechanism may control this; a client promise or private SDK callback is not automatically proof to the contract.
 
@@ -128,4 +131,4 @@ No address is selected or fabricated. Verify network, supported implementation, 
 
 ## Remaining gates
 
-Use the [blocker matrix](DECISIONS.md#implementation-blocker-matrix): secure pauses/recovery, max hand strategy, uniform sampling/retry exhaustion, random selectors, deterministic hole order, demo values, final-reveal batching, token configuration and exact shared interfaces. Gameplay policies are finalized; do not relabel them as unresolved. Confidentiality, proof verification, stale/invalid rejection, no duplicate removal and competition scoring remain mandatory acceptance conditions.
+Use the [blocker matrix](DECISIONS.md#implementation-blocker-matrix): secure pauses/recovery, max hand strategy, uniform sampling/retry exhaustion, random selectors, deterministic hole order, final-reveal batching, token configuration and exact shared interfaces. Gameplay policies are finalized; do not relabel them as unresolved. Confidentiality, proof verification, stale/invalid rejection, no duplicate removal and competition scoring remain mandatory acceptance conditions.
