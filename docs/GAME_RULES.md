@@ -1,8 +1,11 @@
 # CABO game rules
 
+> **Integration status — 2026-12-14:** [Current capabilities and evidence](../frontend/INTEGRATION_STATUS.md) supersede historical implementation-status statements below. Practice is implemented; PR #4 frontend resources and deployment JSON are integrated without Solidity/ABI changes. Real Sepolia reads, shared table/results and scoped initial private views are connected. Mandatory staking/payouts in the deployed contract block free-to-play gameplay, so all application game transactions (including timeout/reveal/recovery writes) remain disabled. Sepolia ETH pays blockchain gas; local practice needs none. The original gameplay rules and unresolved security findings remain in force.
+
+
 > **Practice scope update — 2026-12-11:** The user explicitly authorized a complete local TypeScript engine for offline, free-to-play bot matches. Earlier no-TypeScript-engine language below remains applicable to authoritative on-chain gameplay, not this separate practice mode. Approved gameplay semantics remain unchanged. Practice-only conventions and current implementation evidence are in [the practice guide](../frontend/PRACTICE.md); historical implementation-status statements below are not current verification.
 
-Status: approved gameplay specification; no game implementation exists. This is the canonical rules reference. Latest user approvals supersede conflicting proposals. [DECISIONS.md](DECISIONS.md) separates finalized behavior from technical remainders. Solidity with Zama FHE is the sole engine; TypeScript mocks are fixtures, not a complete off-chain engine.
+Status: canonical approved gameplay specification. Local practice is implemented as a separately authorized TypeScript engine. Solidity/FHE is authoritative for Sepolia games; its funding dependency remains incompatible with these free-to-play rules. [DECISIONS.md](DECISIONS.md) separates policy from technical remainders.
 
 ## 1. Objective, players and setup
 
@@ -136,7 +139,7 @@ Retry unresolved final reveals without altering verified results. Prevent duplic
 | Correct opponent-snap transfer selection | Additional 10 seconds per transfer |
 | Separate final snap window | 60 seconds |
 
-Start snaps immediately after early action/power completion; do not add unused action time to snaps. The standard base turn maximum is 60 seconds **excluding approved pauses and additional transfer windows**, not a wall-clock bound. All durations are configurable for tests/demo; exact accelerated values remain open. The earlier fixed 20-second demo proposal is superseded.
+Start snaps immediately after early action/power completion; do not add unused action time to snaps. The standard base turn maximum is 60 seconds **excluding approved pauses and additional transfer windows**, not a wall-clock bound. Presets: `0` Standard (`15/40/15/5/10/60`), `1` Relaxed (`30/60/25/10/15/60`), and `2` Demo (`30/90/45/30/30/90`, approved 2026-12-12 by the project owner because Sepolia ~12 s blocks and 5–26 s confirmation latency make 5–15 s windows unplayable).
 
 Valid pending decryption pauses the relevant clock; verified completion resumes its remaining budget. Transfers pause the enclosing snap clock while the separate selection clock runs. Apply valid decryption pauses securely if relevant during a transfer; never double-count nested pauses or restart saved budgets.
 
@@ -159,6 +162,6 @@ Any account may submit timeout resolution after the applicable deadline. The con
 
 Gameplay is free-to-play: no wagering, entry fees, staking, escrow, funding verification or outcome-linked token payouts. Scores/rankings are game outcomes; Sepolia ETH pays gas.
 
-Latest O11 includes an additional **Ethereum Sepolia mock cUSDT demonstration using ERC-7984**, with confidential balance displays and standalone transfers. It is independent of gameplay; no token holding/transfer is required to play. No mainnet tokens or real funds. B owns token integration; A owns its frontend components. No token functionality or address exists in this documentation task; never fabricate one.
+Latest O11 includes an additional **Ethereum Sepolia mock cUSDT demonstration using ERC-7984**, with confidential balance displays and standalone transfers. It is independent of gameplay; no token holding/transfer is required to play. No mainnet tokens or real funds. B owns token integration; A owns its frontend components. The deployment JSON contains a token address; standalone token functionality is not connected in this frontend. Never fabricate missing configuration.
 
 See [DECISIONS.md](DECISIONS.md) for unresolved technical details and proposed conventions. Finalized rules must not be reopened silently by mocks or ABI drafts.

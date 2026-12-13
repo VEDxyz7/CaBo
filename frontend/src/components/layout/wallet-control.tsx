@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { connectWallet, discoverWallets, requestSepoliaNetwork, type ConnectedWallet, type DiscoveredWallet } from "@/lib/web3/wallet";
+import { connectWallet, createConnectedWallet, discoverWallets, requestSepoliaNetwork, type ConnectedWallet, type DiscoveredWallet } from "@/lib/web3/wallet";
 import { Modal } from "../ui/modal";
 import { Icon } from "../ui/icon";
 interface WalletState { connected: ConnectedWallet | null; disconnect: () => void; open: () => void }
@@ -13,7 +13,26 @@ export function WalletSession({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const revision = useRef(0);
-  const disconnect = useCallback(() => { revision.current++; setConnected(null); }, []);
+  const disconnect = useCallback(() => { revision.current++; setConnected(null); try { localStorage.removeItem("cabo-wallet-rdns"); } catch { /* Storage can be disabled. */ } }, []);
+  useEffect(() => {
+    const current = revision.current;
+    let active = true;
+    void (async () => {
+      try {
+        const remembered = localStorage.getItem("cabo-wallet-rdns");
+        if (!remembered) return;
+        const available = await discoverWallets();
+        const wallet = available.find(item => item.info.rdns === remembered);
+        if (!wallet || !active || current !== revision.current) return;
+        // Restore only an already-authorized account; never prompt during page load.
+        const accounts: unknown = await wallet.provider.request({ method: "eth_accounts" });
+        if (!Array.isArray(accounts) || typeof accounts[0] !== "string") return;
+        const session = await createConnectedWallet(wallet, accounts[0]);
+        if (active && current === revision.current) setConnected(session);
+      } catch { /* A manual reconnect remains available on Sepolia. */ }
+    })();
+    return () => { active = false; };
+  }, []);
   useEffect(() => {
     if (!connected) return;
     const provider = connected.eip1193Provider;
@@ -31,7 +50,7 @@ export function WalletSession({ children }: { children: ReactNode }) {
   const connect = async (wallet: DiscoveredWallet) => {
     const current = ++revision.current;
     setBusy(true); setMessage("");
-    try { const result = await connectWallet(wallet); if (current === revision.current) { setConnected(result); setOpened(false); } }
+    try { const result = await connectWallet(wallet); if (current === revision.current) { setConnected(result); try { localStorage.setItem("cabo-wallet-rdns", result.info.rdns); } catch { /* Connection works without storage. */ } setOpened(false); } }
     catch { setMessage("Connection was declined or the wallet is on another network. Switch to Sepolia and try again."); }
     finally { setBusy(false); }
   };

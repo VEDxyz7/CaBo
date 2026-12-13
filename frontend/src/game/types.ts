@@ -5,7 +5,7 @@ export interface CardIdentity { rank: string; suit: Suit }
 export type CardView = { visibility: "hidden" } | { visibility: "private" | "public"; identity: CardIdentity };
 export interface SlotView { slot: number; instanceId: string; occupied: boolean; card: CardView; fresh?: boolean }
 export interface PlayerView { seat: number; name: string; wallet: string; ready: boolean; slots: SlotView[] }
-export type Lifecycle = "idle" | "wallet" | "submitted" | "confirmed" | "computing" | "private-decryption" | "disclosure" | "validation" | "final-reveal" | "timeout" | "rejected" | "recovery";
+export type Lifecycle = "sync-error" | "synchronized" | "idle" | "wallet" | "submitted" | "confirmed" | "computing" | "private-decryption" | "disclosure" | "validation" | "final-reveal" | "timeout" | "rejected" | "recovery";
 export type Selection = { seat: number; slot: number; instanceId: string };
 export interface PreviewAction {
   id: string;
@@ -18,8 +18,18 @@ export interface PreviewAction {
 }
 export interface ResultView { seat: number; score: number; rank: number; winner: boolean }
 export interface GameView {
-  mode: "preview" | "practice";
+  mode: "preview" | "practice" | "live";
   gameId: string;
+  preset?: number;
+  maxPlayers?: number;
+  creator?: string;
+  blockNumber?: number;
+  blockTimestamp?: number;
+  deadline?: bigint;
+  recoveryDeadline?: bigint;
+  pendingResolution?: { kind: number; requestId: bigint };
+  transactionProgress?: import("./adapters/live").AutoResolveProgress;
+  spectator?: boolean;
   phase: Phase;
   title: string;
   instruction: string;
@@ -43,6 +53,12 @@ export interface GameView {
 }
 export interface Scenario { id: string; label: string; group: string; description: string; players: number }
 export const STANDARD_CLOCKS = { INITIAL_PEEK: 15, AWAITING_DRAW: 40, AWAITING_DECISION: 40, CARD_POWER: 40, NORMAL_SNAP: 15, CABO_DECISION: 5, AWAITING_SNAP_TRANSFER: 10, FINAL_SNAP: 60 } as const;
+/** Order matches getDurations: peek, action/power, snaps, CABO, transfer, final snaps. */
+export const PRESET_CLOCKS = {
+  0: [15, 40, 15, 5, 10, 60],
+  1: [30, 60, 25, 10, 15, 60],
+  2: [30, 90, 45, 30, 30, 90],
+} as const;
 export const PHASE_LABELS: Record<Phase, string> = {
   LOBBY: "In the lobby", DEALING: "Encrypted dealing", STARTER_PENDING: "Choosing the starter", INITIAL_PEEK: "Your first look", AWAITING_DRAW: "Draw a card", AWAITING_DECISION: "Keep it or leave it", PENDING_DISCLOSURE: "Public disclosure", CARD_POWER: "A little advantage", NORMAL_SNAP: "The snap window", SNAP_VALIDATION: "Validating the snap", AWAITING_SNAP_TRANSFER: "Pass a card", CABO_DECISION: "Your call", FINAL_SNAP: "One last chance", FINAL_REVEAL: "The reveal", FINISHED: "Cards on the table", ABANDONED: "Game closed",
 };

@@ -1,8 +1,11 @@
 # Draft contract interface
 
+> **Integration status — 2026-12-14:** [Current capabilities and evidence](../frontend/INTEGRATION_STATUS.md) supersede historical implementation-status statements below. Practice is implemented; PR #4 frontend resources and deployment JSON are integrated without Solidity/ABI changes. Real Sepolia reads, shared table/results and scoped initial private views are connected. Mandatory staking/payouts in the deployed contract block free-to-play gameplay, so all application game transactions (including timeout/reveal/recovery writes) remain disabled. Sepolia ETH pays blockchain gas; local practice needs none. The original gameplay rules and unresolved security findings remain in force.
+
+
 > **Practice scope update — 2026-12-11:** The user explicitly authorized a complete local TypeScript engine for offline, free-to-play bot matches. Earlier no-TypeScript-engine language below remains applicable to authoritative on-chain gameplay, not this separate practice mode. Approved gameplay semantics remain unchanged. Practice-only conventions and current implementation evidence are in [the practice guide](../frontend/PRACTICE.md); historical implementation-status statements below are not current verification.
 
-**Provisional ABI — both developers must finalize signatures, events, models, encrypted types and decryption flows (O14).** Gameplay semantics in [GAME_RULES.md](GAME_RULES.md) are finalized; draft operation names/encodings do not reopen them. No contract or token functionality is implemented.
+**Conceptual interface reference.** Exact implemented signatures are in the unchanged `frontend/src/lib/web3/abi/cabo-game.json` and incoming [LIVE_INTEGRATION.md](../frontend/LIVE_INTEGRATION.md). The semantic proposals below do not override that implementation. Gameplay policy is finalized; funded contract entry remains incompatible with it.
 
 ## Authority and common agreement
 
@@ -29,7 +32,7 @@ TypeScript models/interactions/test harnesses can drive the Solidity engine and 
 
 Semantic stages: `LOBBY`, `INITIAL_PEEK`, `AWAITING_DRAW`, `AWAITING_DECISION`, `PENDING_DISCLOSURE`, `CARD_POWER`, `NORMAL_SNAP`, `SNAP_VALIDATION`, `AWAITING_SNAP_TRANSFER`, `CABO_DECISION`, `FINAL_SNAP`, `FINAL_REVEAL`, `FINISHED`. Exact enum representation/additional request substates are O14; the intermediate transfer and post-snap CABO behavior are not optional proposals.
 
-Standard active budgets are initial peek 15, action/draw/power together 40, normal snap 15, CABO decision 5, additional transfer selection 10 and final snap 60 seconds. All configurable; accelerated demo values open. Early action completion starts snaps. Valid pending decryptions pause/resume remaining time; transfers pause the enclosing snap clock while a separate ten-second selector runs. Secure observability and bounded recovery duration/mechanics remain O04/T01.
+Standard active budgets (`preset == 0`) are initial peek 15, action/draw/power together 40, normal snap 15, CABO decision 5, additional transfer selection 10 and final snap 60 seconds. Relaxed (`preset == 1`) uses 30/60/25/10/15/60. Demo (`preset == 2`, approved 2026-12-12 by the project owner because Sepolia ~12 s blocks and 5–26 s confirmation latency make 5–15 s windows unplayable) uses 30/90/45/30/30/90; `preset >= 3` reverts with `InvalidConfiguration()`. Early action completion starts snaps. Valid pending decryptions pause/resume remaining time; transfers pause the enclosing snap clock while a separate selector runs. Secure observability and bounded recovery duration/mechanics remain O04/T01.
 
 ## Common operation contract
 

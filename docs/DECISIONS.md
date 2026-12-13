@@ -1,14 +1,17 @@
 # Decisions and remaining technical work
 
+> **Integration status — 2026-12-14:** [Current capabilities and evidence](../frontend/INTEGRATION_STATUS.md) supersede historical implementation-status statements below. Practice is implemented; PR #4 frontend resources and deployment JSON are integrated without Solidity/ABI changes. Real Sepolia reads, shared table/results and scoped initial private views are connected. Mandatory staking/payouts in the deployed contract block free-to-play gameplay, so all application game transactions (including timeout/reveal/recovery writes) remain disabled. Sepolia ETH pays blockchain gas; local practice needs none. The original gameplay rules and unresolved security findings remain in force.
+
+
 > **Practice scope update — 2026-12-11:** The user explicitly authorized a complete local TypeScript engine for offline, free-to-play bot matches. Earlier no-TypeScript-engine language below remains applicable to authoritative on-chain gameplay, not this separate practice mode. Approved gameplay semantics remain unchanged. Practice-only conventions and current implementation evidence are in [the practice guide](../frontend/PRACTICE.md); historical implementation-status statements below are not current verification.
 
-Status: latest user-approved gameplay and O11 revision recorded on 2026-12-08. The frontend scaffold exists; gameplay, FHE/wallet integration, contracts and token functionality are **not implemented**. Current work is documentation only on branch `frontend`.
+Status: approved rules and technical decision register. Cinematic UI and practice are implemented. PR #4 resources support real Sepolia inspection; game writes remain blocked by deployed funding/payout requirements. This integration does not resolve remaining contract security decisions.
 
 ## Authority and status
 
 **Finalized** means explicitly approved behavior. **Policy finalized / details open** means the behavior is fixed but its mechanism/parameters need agreement. **Open** means no answer; **proposed convention** awaits confirmation. Do not silently resolve any remainder.
 
-[GAME_RULES.md](GAME_RULES.md) is canonical gameplay; [SECURITY.md](SECURITY.md) defines safeguards. Both developers agree on interfaces, phases, events and models before extensive implementation. This register approves no ABI, encrypted type, SDK flow or deployment. Report document conflicts; game-rule changes require user approval.
+[GAME_RULES.md](GAME_RULES.md) is canonical gameplay; [SECURITY.md](SECURITY.md) defines safeguards. Both developers agree on interfaces, phases, events and models before extensive implementation. Conceptual API proposals below do not override the unchanged ABI or incoming adapter implementation. Report document conflicts; game-rule changes require user approval.
 
 ## Confirmed baseline
 
@@ -22,7 +25,7 @@ Status: latest user-approved gameplay and O11 revision recorded on 2026-12-08. T
 | C06 | Powers only on directly discarded drawn cards, all optional; no displaced/snapped powers. |
 | C07 | Snap rank ignores suit; every accepted throw becomes target; invalid/stale requests differ from valid wrong matches. |
 | C08 | CABO once at own post-snap decision; caller gets no more turns but may snap; each other player gets one final turn, then separate final snaps/reveal. |
-| C09 | Standard clocks: initial peek 15, action/power 40, normal snap 15, CABO decision 5, additional transfer 10, final snap 60 seconds; approved pauses apply. Accelerated demo values not selected. |
+| C09 | Standard clocks: initial peek 15, action/power 40, normal snap 15, CABO decision 5, additional transfer 10, final snap 60 seconds; approved pauses apply. Demo preset 2 is 30/90/45/30/30/90 seconds, confirmed through deployment reads. |
 | C10 | AFK skip/no draw, auto-discard undecided draw, skip unused powers, close expired windows; no forfeit. Any eligible timeout may be submitted by any account; no automatic execution. |
 | C11 | Free gameplay; included standalone Sepolia mock cUSDT has no wagering/entry/staking/escrow/outcome-payout connection. No mainnet tokens or real funds; Sepolia ETH for gas. |
 | C12 | Solidity/Zama FHE is the sole engine locally and on Sepolia; no complete TypeScript engine or later port. |
@@ -30,7 +33,7 @@ Status: latest user-approved gameplay and O11 revision recorded on 2026-12-08. T
 | C14 | Original initialization was docs/placeholders only; historical phase scope, not current gameplay specification. |
 | C15 | Phase 2A approved the existing scaffold/tooling/temporary page only; historical checks do not prove game/token functionality or security. |
 | C16 | Direct Solidity architecture superseded the reference-engine plan. TypeScript serves components/models/UI state/interactions/prepared mocks/test harnesses. |
-| C17 | Current explicit approval finalizes policies below, including latest O11; current task remains docs only: no code, installations, contract changes, deployment, commit or push. |
+| C17 | Historical 2026-12-08 scope was documentation only. The 2026-12-14 request authorizes applicable frontend integration and verification, with no Solidity/ABI edits, economic flows, transactions, deployment, commits or pushes. |
 
 ## O01–O14 decision register
 
@@ -45,13 +48,13 @@ Status: latest user-approved gameplay and O11 revision recorded on 2026-12-08. T
 | O07 | Partially finalized | MVP 2–4, starting hand 4, minimum hand 0, infinite duplicates. Maximum hand size pending discussion; no silent cap or excess-penalty loss. | B capacity; joint agreement |
 | O08 | Distribution finalized; method open | Every opening/drawn/penalty identity independently has probability 1/52. B chooses encrypted sampling/retry exhaustion; never a biased fallback. | B leads |
 | O09 | Finalized; observation ongoing | Wrong throw stays public; two unseen penalties; opponent hole empty, no transfer. Intentional wrong snaps accepted and assessed during gameplay testing; no unapproved mitigation. | A + B |
-| O10 | Standard timing finalized; demo open | 40 action/power + 15 snaps + 5 decision = max 60 base seconds, excluding approved pauses/additional 10-second transfers. Start snaps early after action/power completion; final window 60. Configurable durations, accelerated values unselected. | A + B |
+| O10 | Standard timing finalized; Demo preset 2 added | 40 action/power + 15 snaps + 5 decision = max 60 base seconds (Standard, `preset == 0`: 15/40/15/5/10/60); Relaxed (`preset == 1`: 30/60/25/10/15/60); Demo (`preset == 2`: 30/90/45/30/30/90), approved 2026-12-12 by the project owner because Sepolia ~12 s blocks and 5–26 s confirmation latency make 5–15 s windows unplayable. | A + B |
 | O11 | Finalized scope; implementation open | Include standalone Sepolia mock cUSDT using ERC-7984: confidential balance displays and transfers, testnet only. No mainnet/real funds or gameplay wagering/entry/staking/escrow/outcome payouts. Sepolia ETH gas; never fabricate token addresses. | B integration; A frontend |
 | O12 | Finalized | Four encrypted cards; simultaneous 15-second bottom-two peek; all Ready or expiry starts random starter; hide UI faces without claiming permission revocation/forgetting. | A + B; O04 completion design |
 | O13 | Open | Final frontend design remains Developer A's; green/navy/gold responsive table is temporary direction. | A, B on integration |
 | O14 | Open technical agreement | Jointly finalize Solidity signatures/events/models/encrypted types/decryption flows, errors and security before extensive dependent implementation. | A + B |
 
-The final O11 revision **supersedes earlier optional-token wording** in the request. Inclusion is decided; implementation is not authorized now. Prioritize confidential gameplay while delivering the independent token feature. [ERC-7984](https://eips.ethereum.org/EIPS/eip-7984) is currently a Draft; verify supported implementations/versions before coding. No token address is recorded here.
+The final O11 revision **supersedes earlier optional-token wording** in the request. Inclusion is decided; implementation is not authorized now. Prioritize confidential gameplay while delivering the independent token feature. [ERC-7984](https://eips.ethereum.org/EIPS/eip-7984) is currently a Draft; verify supported implementations/versions before coding. The imported deployment configuration now records the wrapper token address; its economic helpers remain disconnected.
 
 ## Follow-up gaps F01–F05
 
@@ -106,5 +109,6 @@ P01 sequential snaps is finalized by O05; P02 MVP 2–4 by O07; P03 shared ranks
 | 2026-12-08 | Approved gameplay O01–O12 and F01–F05 recorded | Fixed transfer/order, CABO timing, clock policies, competition ranks, player limits, initial peek and follow-up policies. Technical remainders retained; O13/O14 open. |
 | 2026-12-08 | Final O11 includes Sepolia ERC-7984 mock cUSDT | Supersedes optional wording; B integration/A frontend, standalone balances/transfers, no gameplay economy/mainnet/real funds. No address/functionality claimed. |
 | 2026-12-08 | Blockers and T01–T04 recorded | Planning review, not independent resolution of remaining choices. |
+| 2026-12-12 | Added `preset == 2` ("Demo": `[30, 90, 45, 30, 30, 90]`) | Approved by the project owner. Sepolia ~12 s blocks and 5–26 s confirmation latency make 5–15 s windows unplayable; presets 0 and 1 remain unchanged and preset ≥ 3 reverts with `InvalidConfiguration()`. |
 
 Future entries record actual approvers, rationale, evidence and affected docs. Never fabricate ABI approval, addresses, deployment or test results.

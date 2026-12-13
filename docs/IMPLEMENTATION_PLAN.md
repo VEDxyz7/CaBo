@@ -1,8 +1,11 @@
 # Implementation plan
 
+> **Integration status — 2026-12-14:** [Current capabilities and evidence](../frontend/INTEGRATION_STATUS.md) supersede historical implementation-status statements below. Practice is implemented; PR #4 frontend resources and deployment JSON are integrated without Solidity/ABI changes. Real Sepolia reads, shared table/results and scoped initial private views are connected. Mandatory staking/payouts in the deployed contract block free-to-play gameplay, so all application game transactions (including timeout/reveal/recovery writes) remain disabled. Sepolia ETH pays blockchain gas; local practice needs none. The original gameplay rules and unresolved security findings remain in force.
+
+
 > **Practice scope update — 2026-12-11:** The user explicitly authorized a complete local TypeScript engine for offline, free-to-play bot matches. Earlier no-TypeScript-engine language below remains applicable to authoritative on-chain gameplay, not this separate practice mode. Approved gameplay semantics remain unchanged. Practice-only conventions and current implementation evidence are in [the practice guide](../frontend/PRACTICE.md); historical implementation-status statements below are not current verification.
 
-Status: initialization and Phase 2A frontend scaffold exist. Latest gameplay decisions and the included O11 token feature are documented, not implemented. **Current task is docs only:** no code, dependencies, contract changes, deployment, commits or pushes.
+Status: cinematic frontend and complete local practice are implemented. Applicable PR #4 resources now support Sepolia inspection; mandatory funding remains a gameplay blocker. This roadmap is a historical acceptance framework. Current evidence is in the integration report.
 
 ## Architecture and responsibilities
 
@@ -93,4 +96,4 @@ After explicit deployment authorization and checks, record genuine network/addre
 
 ## Completion boundary
 
-This task updates only AGENTS.md, README.md and all six docs Markdown files on `frontend`. Verify consistency and actual remaining blockers, show Git status, preserve all pre-existing application/contract changes, and stop. No dependencies, code, deployments, commits or pushes.
+The current task integrates applicable frontend resources on `frontend`, preserves the finalized cinematic UI, local practice, all prior untracked assets, backend/Solidity and ABI files, and records actual verification. Do not commit, push, deploy or send network transactions.

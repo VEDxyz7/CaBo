@@ -1,6 +1,6 @@
 # CABO frontend
 
-Root `frontend/` is the canonical Next.js application. The imported `backend/frontend/`, backend documents and all Solidity files are preserved. The primary experience is a **fully playable local bot practice mode** at `/play`, with a complete TypeScript engine expressly authorized for this mode. Solidity/FHE remains authoritative for future on-chain play. See [the practice guide](PRACTICE.md), [earlier visual design notes](DESIGN.md) and [the cinematic landing world](CINEMATIC.md) and [the earlier full-site refinement report](REFINEMENT.md) and [the final frontend pass with browser evidence](FINAL-PASS.md). This application presents approved **free-to-play** CABO; it contains no stake, operator approval, escrow or outcome-payout interface.
+Root `frontend/` is the canonical Next.js application. The imported `backend/frontend/`, backend documents and all Solidity files are preserved. The primary experience is a **fully playable local bot practice mode** at `/play`, with a complete TypeScript engine expressly authorized for this mode. Solidity/FHE remains authoritative for on-chain play. Applicable PR #4 integration and verification are recorded in [INTEGRATION_STATUS.md](INTEGRATION_STATUS.md); live inspection is connected while game writes remain blocked by mandatory funding. See [the practice guide](PRACTICE.md), [earlier visual design notes](DESIGN.md) and [the cinematic landing world](CINEMATIC.md) and [the earlier full-site refinement report](REFINEMENT.md) and [the final frontend pass with browser evidence](FINAL-PASS.md). This application presents approved **free-to-play** CABO; it contains no stake, operator approval, escrow or outcome-payout interface.
 
 ## Run locally
 
@@ -25,7 +25,7 @@ Open **`http://127.0.0.1:3000/play`** to play. Choose 1–3 bots, Easy/Medium/Ha
 | `/preview?scenario=snap-opponent` | Snap validation followed by a separate transfer choice |
 | `/preview?scenario=ties` | Prepared results with negative scores, an empty hand and shared ranks |
 | `/how-to-play` | Accessible rules with visual cards and links into examples |
-| `/live` | Honest integration status and optional configured public contract reads |
+| `/live` | Real Sepolia game inspection in the shared table, block-based clocks, permitted initial peeks and verified results |
 
 **Only `/preview`** is a finite storyboard, **not a playable rules simulator, networked multiplayer service or cryptographically secure game**. Select highlighted example targets, confirm/cancel selections, advance prepared outcomes, switch player perspective, pause the local clock or restart. A source choice is offered only after the prepared correct-opponent result. The timeout example uses a fixed authored outcome; it does not generate randomness. Other players' final turns are explicitly skipped forward through authored snapshots.
 
@@ -100,7 +100,7 @@ tests/
 ## Reuse and dependencies
 
 - Header/footer and the original emerald/navy/gold direction were evolved in the canonical app.
-- EIP-6963 discovery, explicit connection and Sepolia verification were adapted from `backend/frontend/src/lib/web3/wallet.ts`. Token approval/acquisition helpers were not imported.
+- EIP-6963 discovery, explicit connection and Sepolia verification were adapted from `backend/frontend/src/lib/web3/wallet.ts`. Incoming token helpers are retained but never imported by application screens or exposed as game flows.
 - The game ABI was copied verbatim from `backend/contracts/sdk/abi/cabo-game.json`; a test detects drift.
 - The missing direct wallet dependency is now pinned as `ethers@6.17.0`. Its `ws` dependency is overridden to patched `8.23.0`; no force/legacy-peer flags were used. The final dependency audit must be rerun when versions change.
 - Next 16.5.1, React 19.3.1, TypeScript 5.9.3, Tailwind 4.3.5 and existing ESLint/Vitest infrastructure are retained. TypeScript targets ES2022 for native bigint support.
@@ -110,32 +110,23 @@ Framework behavior was checked against the installed Next guides in `node_module
 
 Wallet wrapping was checked against [official ethers BrowserProvider documentation](https://docs.ethers.org/v6/api/providers/#BrowserProvider). Public decryption semantics were checked against [official Zama public decryption documentation](https://docs.zama.org/protocol/solidity-guides/smart-contract/oracle): public access is permanent, and receiving Solidity must verify returned proofs with `FHE.checkSignatures`.
 
-The backend lockfile selects FHE Solidity 0.11.1, Hardhat plugin 0.4.2 and Relayer SDK 0.4.1. The imported frontend separately declares Zama SDK/React SDK 3.9.2. Those different packages/version lines are not automatically interchangeable. They are **not installed or instantiated in the canonical frontend**. `fhe.ts` is an injected client port, not a claim that any specific SDK combination works live. Version-specific private signing/permit construction and public-decrypt calls remain B/A integration work after the live gates clear.
+The incoming PR pins `@zama-fhe/relayer-sdk@0.4.1` and adds WASM files. That exact version is retained despite npm's deprecation notice. No Wagmi/RainbowKit dependencies are introduced. The SDK is lazily imported for authorized initial private views; practice remains independent.
 
 ## Live boundary
 
-Connecting a wallet is implemented and always initiated by the user. Discovery never requests accounts automatically. Account, chain or disconnect events invalidate the session; preview perspectives are independent of a connected wallet. No private plaintext is persisted, logged or written to browser storage.
+The canonical current account of deployment, capabilities, clocks, recovery, tests and limitations is [INTEGRATION_STATUS.md](INTEGRATION_STATUS.md). [LIVE_INTEGRATION.md](LIVE_INTEGRATION.md) preserves the incoming adapter signatures and includes an explicit application-scope restriction.
 
-For optional public reads, copy the placeholder-only `.env.example` to a local ignored environment file, supply an actual Sepolia RPC and game address, then restart Next. Public configuration is browser-visible; never include secrets. `/live` offers an explicit read button and labels configuration as **unverified**.
+Addresses come from `../backend/deployments/sepolia.json`. Connect a Sepolia wallet, or set `NEXT_PUBLIC_SEPOLIA_RPC_URL` for public reads without a wallet. For example:
 
-`readConfirmedGame` checks chain 11155111 and contract-code presence, anchors calls to a single mined block, and returns encrypted handles/topology plus public state. It includes lobby seats before `seatOrder` is populated. Events trigger a confirmed refresh; polling also covers source transitions without dedicated events. RPC/read failures never return mock data.
+```sh
+NEXT_PUBLIC_SEPOLIA_RPC_URL=https://ethereum-sepolia-rpc.publicnode.com npm run dev -- --hostname 127.0.0.1
+```
 
-`lifecycle.ts` provides wallet/submitted/confirmed/rejected/error handling for future authorized calls. `encodeGameplayOperation` uses exact ABI names such as `snap`, `transferSnappedCard` and `resolveFinalRevealChunk`. It only encodes data; no signer submission is wired to it. No economic operation is included in the typed gameplay-operation union.
+Open `/live?game=1`. Public state is anchored to a single mined block; events and six-second polling trigger refreshes. URLs and local storage retain only the public game ID and wallet-provider preference. Private plaintext is never persisted or logged. Restoring a previously authorized wallet uses `eth_accounts`, never an automatic connection/signature request. Account/network/disconnect events invalidate private state.
 
-`fhe.ts` accepts a separately supplied real client. Private requests are scoped by chain/contract/game/viewer/request and filtered by permitted handles, with the relayer/on-chain ACL remaining authoritative. Public cleartext/proof output remains provisional until contract verification. There is no default decryption client, fake proof, private completion callback or local fallback into live state.
+The read-only capability set in `live.ts` exposes no signer or transaction method. UI actions do not call token, funding, game-move, reveal-resolution, recovery or payout methods. Initial private peeks request only the connected player's occupied bottom two cards in `INITIAL_PEEK`; the relayer enforces actual ACLs. Results are accepted only from finalized chain state, never computed by practice or by the UI. Sepolia ETH pays gas for future supported transactions; local practice and public reads send none.
 
-### Remaining backend gates
-
-| Finding | Live impact |
-| --- | --- |
-| H1 mandatory funding/payouts | Free-to-play create/join/start cannot use the current contract. No bypass or economic UI is supplied. |
-| H2 disclosure cancellation | Publicly decryptable data may remain in occupied cards. No cancellation/recovery transaction is exposed. |
-| H3 repeated void reports | Game clocks can be stalled. No void-report action is exposed. |
-| H4 capacity boundary | Large-hand penalties can fail at the uint8 slot limit. Preview expansion does not repair contract capacity. |
-| Private timing/recovery | Contract private-view grace is absent; transfer-proof recovery is incomplete. Preview pauses are not live guarantees. |
-| Deployment/SDK/HCU | No independently verified game deployment, live decryption, proof lifecycle or growth-cost result is claimed. |
-
-Networked multiplayer play, live game writes, actual Zama decryption and the independent confidential-token balance/transfer feature remain unconnected. No contract was modified or deployed. The root gameplay rules remain unchanged; backend documents claiming a paid-game override are not adopted.
+The existing backend findings H1–H4 remain review gates; the incoming PR's full-game test report is not a security audit. The integration does not fix Solidity confidentiality, liveness or hand-capacity issues.
 
 ## Verification
 
