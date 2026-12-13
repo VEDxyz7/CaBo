@@ -29,7 +29,7 @@ TypeScript models/interactions/test harnesses can drive the Solidity engine and 
 
 Semantic stages: `LOBBY`, `INITIAL_PEEK`, `AWAITING_DRAW`, `AWAITING_DECISION`, `PENDING_DISCLOSURE`, `CARD_POWER`, `NORMAL_SNAP`, `SNAP_VALIDATION`, `AWAITING_SNAP_TRANSFER`, `CABO_DECISION`, `FINAL_SNAP`, `FINAL_REVEAL`, `FINISHED`. Exact enum representation/additional request substates are O14; the intermediate transfer and post-snap CABO behavior are not optional proposals.
 
-Standard active budgets are initial peek 15, action/draw/power together 40, normal snap 15, CABO decision 5, additional transfer selection 10 and final snap 60 seconds. All configurable; accelerated demo values open. Early action completion starts snaps. Valid pending decryptions pause/resume remaining time; transfers pause the enclosing snap clock while a separate ten-second selector runs. Secure observability and bounded recovery duration/mechanics remain O04/T01.
+Standard active budgets (`preset == 0`) are initial peek 15, action/draw/power together 40, normal snap 15, CABO decision 5, additional transfer selection 10 and final snap 60 seconds. Relaxed (`preset == 1`) uses 30/60/25/10/15/60. Demo (`preset == 2`, approved 2026-12-12 by the project owner because Sepolia ~12 s blocks and 5–26 s confirmation latency make 5–15 s windows unplayable) uses 30/90/45/30/30/90; `preset >= 3` reverts with `InvalidConfiguration()`. Early action completion starts snaps. Valid pending decryptions pause/resume remaining time; transfers pause the enclosing snap clock while a separate selector runs. Secure observability and bounded recovery duration/mechanics remain O04/T01.
 
 ## Common operation contract
 

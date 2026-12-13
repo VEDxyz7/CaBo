@@ -1,0 +1,28 @@
+{
+  "chainId": 11155111,
+  "network": "sepolia",
+  "deployedAt": "2026-12-12T07:51:26.194Z",
+  "tokenAddress": "0x4E7B06D78965594eB5EF5414c357ca21E1554491",
+  "minStake": "1000000",
+  "maxStake": "1000000000",
+  "gameAddress": "0xcD3e964f3168f1BD3018FC44323Df1A4F1b703Ae",
+  "gameTxHash": "0x5a81e4523e1af18d5c45d36493b050a35a9774f22435cc2d56d1154cf1f9b652",
+  "gameBlock": 12321024,
+  "gameGasUsed": "36333541",
+  "gameEstimatedGas": "43947684",
+  "libraries": {
+    "CardSampler": "0x1b712E4AaD2AaB909bF96Ffc849618A31198d2ff",
+    "SnapEngine": "0xcAe0B0A5B2f74BDB6D5da740aE2C07Bf9c39bF34",
+    "PowerEngine": "0xCbBd068eC8003C32c5966D2DC80d3d620eE61CA5",
+    "G3Engine": "0x31b0639822f8B1763406d54654856dE3FF30dFEF",
+    "G2Engine": "0x465Fc69FD4F3D45Bdc2a0D07a60c5be2b72B4F7e",
+    "G4Engine": "0xaC77A2F61D371a817629F884a5A184860149C43B"
+  },
+  "superseded": [
+    {
+      "address": "0x30851E7E447b55F65BC87D1A8a1dC98d7FaA8eab",
+      "txHash": "0x5b9b7c4aad8441d55790fdb63a8becdead5b6dd909500b2169df85ce5adb2788",
+      "date": "2026-12-12T05:34:03.995Z"
+    }
+  ]
+}
