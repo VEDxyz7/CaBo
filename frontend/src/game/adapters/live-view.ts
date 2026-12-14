@@ -21,13 +21,18 @@ export function initialPeekHandles(game: ConfirmedGame, wallet: string): Handle[
     .filter(slot => slot.occupied && (slot.slot === 2 || slot.slot === 3))
     .map(slot => slot.handle) ?? [];
 }
-export function projectLiveGame(game: ConfirmedGame, wallet?: string, privateCards: ReadonlyMap<Handle, bigint> = new Map()): GameView {
+export function projectLiveGame(game: ConfirmedGame, wallet?: string, privateCards: ReadonlyMap<Handle, bigint> = new Map(), interactive = false): GameView {
   const viewer = game.seats.find(seat => seat.wallet.toLowerCase() === wallet?.toLowerCase())?.seat;
-  const permitted = new Set(wallet ? initialPeekHandles(game, wallet) : []);
+  const permitted = new Set(!interactive && wallet ? initialPeekHandles(game, wallet) : []);
+  if (interactive && wallet && game.liveContext?.viewer?.toLowerCase() === wallet.toLowerCase()) {
+    for (const seat of game.seats) for (const slot of seat.slots) {
+      if (slot.occupied && game.liveContext?.visibleAuthorizations?.some(grant => grant.handle === slot.handle && grant.instanceId === String(slot.instanceId))) permitted.add(slot.handle);
+    }
+  }
   const pending = Boolean(game.pendingResolution);
   return {
     mode: "live", gameId: game.gameId.toString(), phase: game.phase,
-    title: PHASE_LABELS[game.phase], instruction: "Read-only Sepolia game. Gameplay requires a free-to-play contract deployment.",
+    title: PHASE_LABELS[game.phase], instruction: interactive ? "Select a current action. Every move confirms on Sepolia; private views require wallet authorization." : "Read-only Sepolia game. Gameplay requires a free-to-play contract deployment.",
     preset: game.preset, maxPlayers: game.maxPlayers, creator: game.creator,
     blockNumber: game.blockNumber, blockTimestamp: game.blockTimestamp,
     deadline: game.deadline, recoveryDeadline: game.recoveryDeadline,
@@ -50,7 +55,7 @@ export function projectLiveGame(game: ConfirmedGame, wallet?: string, privateCar
     paused: pending || !liveDuration(game),
     status: pending ? "disclosure" : game.phase === "FINAL_REVEAL" ? "final-reveal" : "synchronized",
     discard: game.discardCardId === null ? null : cardFromId(game.discardCardId), discardVersion: Number(game.discardVersion),
-    drawn: null, actions: [], activity: [`Confirmed Sepolia block ${game.blockNumber}`],
+    drawn: interactive && game.drawnCard && game.seats.some(seat => seat.seat === game.activeSeat && seat.wallet.toLowerCase() === wallet?.toLowerCase()) ? (privateCards.has(game.drawnCard.handle) ? { visibility: "private", identity: cardFromId(Number(privateCards.get(game.drawnCard.handle))) } : { visibility: "hidden" }) : null, actions: [], activity: [`Confirmed Sepolia block ${game.blockNumber}`],
     ...(game.caboCalled ? { caboCaller: game.caboCallerSeat, finalTurns: game.finalTurnsRemaining } : {}),
     ...(game.revealProgress ? { revealProgress: { verified: game.revealProgress.verified, total: game.revealProgress.total } } : {}),
     ...(game.results ? { results: game.results } : {}),

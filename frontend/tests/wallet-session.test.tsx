@@ -29,12 +29,13 @@ describe("ethers wallet session continuity", () => {
     await screen.findByText(address);
     expect(request.mock.calls.map(([arg]) => arg.method)).not.toContain("eth_requestAccounts");
     expect(request.mock.calls.map(([arg]) => arg.method).some(method => /sign|send/i.test(method))).toBe(false);
-    expect(listeners.size).toBe(3);
+    await waitFor(() => expect(listeners.size).toBe(3));
   });
   it.each(["accountsChanged", "chainChanged", "disconnect"])("invalidates the session and remembered account on %s", async event => {
     localStorage.setItem("cabo-wallet-rdns", "test.wallet");
     render(<WalletSession><Consumer/></WalletSession>);
     await screen.findByText(address);
+    await waitFor(() => expect(listeners.has(event)).toBe(true));
     act(() => listeners.get(event)?.([]));
     expect(screen.getByText("Disconnected")).toBeVisible();
     expect(localStorage.getItem("cabo-wallet-rdns")).toBeNull();

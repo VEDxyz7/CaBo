@@ -1,6 +1,8 @@
 # Integration Notes
 
-**Application scope:** use [the current integration report](../frontend/INTEGRATION_STATUS.md). Incoming transaction instructions below are backend reference only; no funded-game transactions are exposed. `live.ts` gas minimums take precedence over the older observed-gas table (including dealBatch 10M, drawCard 3.3M and final-snap timeout 5.7M).
+The current [multiplayer frontend guide](../frontend/MULTIPLAYER.md) supersedes historical application-status statements. Gameplay plus user-authorized valueless mock-cUSDT setup/funding/claims are connected and tested with local RPC fixtures. The configured contract passes public Sepolia compatibility checks; it still requires confirmed mock-token funding and is not zero-entry. Existing ABI and gas limits are retained.
+
+**Application scope:** use [the current multiplayer guide](../frontend/MULTIPLAYER.md). Incoming instructions below are backend references; wallet UI exposes only the verified Sepolia mock-token simulation. `live.ts` gas minimums take precedence over the older observed-gas table (including dealBatch 10M, drawCard 3.3M and final-snap timeout 9M).
 
 For general contract boundary and token-flow notes, see [backend/INTEGRATION_NOTES.md](../backend/INTEGRATION_NOTES.md).
 

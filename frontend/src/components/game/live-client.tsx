@@ -16,10 +16,19 @@ import { shortAddress, useWalletSession } from "../layout/wallet-control";
 import { GameTable } from "./game-table";
 import { LiveClock } from "./live-clock";
 import { Results } from "./results";
+import { MultiplayerClient } from "./multiplayer-client";
+import { verifyMultiplayerDeployment } from "@/lib/web3/multiplayer-policy";
 import { StatusPanel } from "./status-panel";
 
 export function LiveClient() {
   const { connected } = useWalletSession();
+  const [compatibleWallet, setCompatibleWallet] = useState<ConnectedWallet | null>(null);
+  useEffect(() => {
+    let active = true;
+    if (connected) void verifyMultiplayerDeployment(connected.provider).then(result => { if (active && result.enabled) setCompatibleWallet(connected); }).catch(() => {});
+    return () => { active = false; };
+  }, [connected]);
+  if (connected && compatibleWallet === connected) return <MultiplayerClient wallet={connected}/>;
   // Unmounting a session drops every private result and invalidates asynchronous responses.
   return <LiveSession key={connected ? `${connected.info.uuid}:${connected.address}` : "public"} wallet={connected}/>;
 }
@@ -122,10 +131,10 @@ function LiveSession({ wallet }: { wallet: ConnectedWallet | null }) {
   return <div className="page-shell"><a className="skip-link" href="#live-content">Skip to live game</a><SiteHeader wallet/>
     <main className="live-main" id="live-content">
       <div className="page-intro"><h1>Sepolia table</h1><p>Follow confirmed on-chain games in the CABO table. Local bot practice is always available.</p></div>
-      <div className="live-summary"><div><span className="mode-pill">Live · read only</span><h2>Game entry requires a contract update.</h2><p>The deployed contract requires token stakes and computes outcome-linked payouts. Free-to-play create, join, moves and timeout resolution are disabled here. Sepolia ETH is required for blockchain gas when transactions are supported.</p><Link className="button primary" href="/play">Play local practice</Link></div><dl>
+      <div className="live-summary"><div><span className="mode-pill">Sepolia demo · public view</span><h2>Connect a wallet to play the Sepolia demo.</h2><p>Live multiplayer uses freely minted mock cUSDT with no real-money value. Connect a Sepolia wallet to prepare demo tokens and join a game. Public inspection sends no transactions; gameplay uses Sepolia test ETH for gas.</p><Link className="button primary" href="/play">Play local practice</Link><Link className="button secondary" href="/lobby?live=1">Multiplayer lobby · deployment status</Link></div><dl>
         <div><dt>Wallet</dt><dd>{wallet ? `${shortAddress(wallet.address)} · Sepolia` : "Not connected · public view"}</dd></div>
         <div><dt>Deployment configuration</dt><dd>{config.gameAddress ? shortAddress(config.gameAddress) : "Unavailable"}</dd></div>
-        <div><dt>Game transactions</dt><dd>Disabled · funding dependency</dd></div>
+        <div><dt>Game transactions</dt><dd>Connect and verify the demo wallet</dd></div>
         <div><dt>Zama SDK</dt><dd>0.4.1 · private initial peek on request</dd></div>
       </dl></div>
       <section className="readonly-panel"><div><span className="eyebrow">Confirmed Sepolia state</span><h2>Inspect a game</h2><p>Connect a Sepolia wallet or configure NEXT_PUBLIC_SEPOLIA_RPC_URL for public reads. Card ownership never grants blanket viewing permission.</p>
@@ -143,7 +152,7 @@ function LiveSession({ wallet }: { wallet: ConnectedWallet | null }) {
       </div><div className="confirmed-snapshot"><span className="mode-pill">{game ? `CONFIRMED BLOCK ${game.blockNumber}${stale ? " · STALE" : ""}` : "No game loaded"}</span><p>No token permissions or transactions are requested.</p>{game && <><p>{game.seats.length}/{game.maxPlayers} seats · preset {game.preset}{game.preset === 2 ? " · Demo" : ""}</p><ul>{game.seats.map(seat => <li key={seat.seat}>Seat {seat.seat + 1} · {shortAddress(seat.wallet)} · {seat.ready ? "Ready" : "Not ready"}</li>)}</ul></>}</div></section>
       {game && view && <section className="game-main" aria-label="Live Sepolia table">
         <header className="table-toolbar"><div className="room-meta">Game {view.gameId} · {view.spectator ? "Public spectator" : "Your wallet view"}</div><div className="phase-and-clock"><span className="phase-label">{PHASE_LABELS[game.phase]}</span><LiveClock key={`${game.gameId}:${game.blockNumber}`} game={game} stale={stale}/></div></header>
-        {view.players.length > 0 ? <GameTable view={view}/> : <p className="notice">Waiting for participants. Joining is disabled for this funded deployment.</p>}
+        {view.players.length > 0 ? <GameTable view={view}/> : <p className="notice">Waiting for participants. Connect a Sepolia wallet to join the demo.</p>}
         {view.results ? <Results view={view}/> : <div className="action-dock"><div className="action-copy"><h2>{view.title}</h2><p>{view.instruction}</p></div><div className="action-controls">
           {handles.length > 0 && <button className="button secondary" disabled={privateBusy || busy} onClick={() => void peek()}>{privateBusy ? "Private view in progress…" : "Privately view bottom two"}</button>}
           {privateView && <button className="text-button" onClick={() => { setPrivateView(null); setPrivateProgress(""); }}>Hide private view</button>}
@@ -153,7 +162,7 @@ function LiveSession({ wallet }: { wallet: ConnectedWallet | null }) {
         {game.pendingResolution && <p role="status" className="notice">Waiting for FHE processing / public decryption · request {game.pendingResolution.requestId.toString()}. This read-only client will synchronize after another authorized client resolves the action.</p>}
         {view.revealProgress && <div className="reveal-progress"><span>Verified reveal chunks <strong>{view.revealProgress.verified}/{view.revealProgress.total}</strong></span><progress max={Math.max(1, view.revealProgress.total)} value={view.revealProgress.verified} aria-label="Final reveal progress"/></div>}
         <StatusPanel simulated={false} status={stale ? "sync-error" : view.status}/>
-        <p className="preview-clock-note">Countdowns interpolate from the confirmed block timestamp and contract deadline. Expiry requires an eligible transaction; this client never submits funded-game timeout or recovery transactions.</p>
+        <p className="preview-clock-note">Countdowns interpolate from the confirmed block timestamp and contract deadline. Expiry requires an eligible transaction; this public view never submits timeout or recovery transactions.</p>
       </section>}
     </main><SiteFooter/>
   </div>;

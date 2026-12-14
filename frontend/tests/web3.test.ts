@@ -10,7 +10,7 @@ import type { TransactionResponse } from "ethers";
 describe("live integration boundary", () => {
   it("loads the deployment configuration and never enables live writes", () => {
     expect(readLiveConfig({})).toEqual({ gameAddress: SEPOLIA_DEPLOYMENT.gameAddress, rpcUrl: null, deploymentVerified: false, writesEnabled: false });
-    expect(() => assertLiveWritesAllowed()).toThrow("mandatory funding");
+    expect(() => assertLiveWritesAllowed()).toThrow("verified Sepolia deployment");
     expect(() => readLiveConfig({ NEXT_PUBLIC_GAME_ADDRESS: "0x1234" })).toThrow();
     expect(() => readLiveConfig({ NEXT_PUBLIC_GAME_ADDRESS: "0x0000000000000000000000000000000000000000" })).toThrow();
   });

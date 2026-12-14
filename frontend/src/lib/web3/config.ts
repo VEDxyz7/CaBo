@@ -3,7 +3,7 @@ import deployment from "../../../../backend/deployments/sepolia.json";
 
 export const SEPOLIA_DEPLOYMENT = deployment;
 export const LIVE_BLOCKERS = [
-  { id: "H1", title: "Free-to-play entry is blocked", detail: "The current contract requires token funding and computes outcome-linked payouts. CABO's approved frontend has no funding or payout flow." },
+  { id: "H1", title: "Mock-token funding required", detail: "The configured Sepolia demo requires confirmed valueless mock-cUSDT seat funding; it does not support zero-entry games." },
   { id: "H2", title: "Disclosure cancellation can expose cards", detail: "A cancelled public disclosure can leave an occupied card publicly decryptable. No recovery transaction is offered here." },
   { id: "H3", title: "Repeated void reports can stall play", detail: "The backend permits repeated pauses through void-report requests. This app does not expose those calls." },
   { id: "H4", title: "Hand capacity needs resolution", detail: "The current uint8 slot boundary can prevent assigning penalties to large hands." },
@@ -22,6 +22,7 @@ export function readLiveConfig(env: Record<string, string | undefined>): LiveCon
   if (gameAddress !== getAddress(deployment.gameAddress)) throw new Error("Game address must match backend/deployments/sepolia.json.");
   return { gameAddress, rpcUrl, deploymentVerified: false, writesEnabled: false };
 }
-export function assertLiveWritesAllowed(): never {
-  throw new Error("Live gameplay is blocked: mandatory funding and outcome-linked payouts in the deployed contract. Preview never sends transactions.");
+export function assertLiveWritesAllowed(capability?: { enabled: boolean }): void {
+  if (capability?.enabled) return;
+  throw new Error("Live writes require verified Sepolia deployment and mock-token compatibility. Preview never sends transactions.");
 }
