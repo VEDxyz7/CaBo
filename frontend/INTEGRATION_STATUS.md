@@ -1,5 +1,7 @@
 # Frontend–backend integration — 2026-12-14
 
+> **Historical first integration report.** PR #4 and PR #5 have since been merged by the user. The interactive frontend follow-up is documented in [MULTIPLAYER.md](MULTIPLAYER.md); the latest user-authorized valueless mock-token demo passes its deployment checks. Counts, disconnected controls and Git/PR status below describe the earlier 184-test pass, not current capabilities.
+
 ## Scope and PR status
 
 Applicable resources from [PR #4](https://github.com/VEDxyz7/CaBo/pull/4), head `96b376c` (`backend-work` → `main`), were imported into the existing `frontend` working tree **before dependency installation**. Git HEAD remains `b1711ff`; no commit, GitHub merge, push or deployment was made. The upstream PR remains open as reviewed.

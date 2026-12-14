@@ -126,6 +126,32 @@ function makeMockWallet(options?: {
 }
 
 describe("token web3 helper", () => {
+  it("reports each real mint/approve/wrap transaction and rechecks compatibility before signing", async () => {
+    const { wallet, signer } = makeMockWallet();
+    const beforeTransaction = vi.fn(async () => undefined);
+    const stages: string[] = [], steps: string[] = [];
+    await acquireMockTokens(wallet, CONFIG, "5", {
+      beforeTransaction, onStep: step => steps.push(step), onTransactionState: state => stages.push(state.stage),
+    });
+    expect(steps).toEqual(["mint", "approve", "wrap"]);
+    expect(stages).toEqual(["wallet", "submitted", "confirmed", "wallet", "submitted", "confirmed", "wallet", "submitted", "confirmed"]);
+    expect(beforeTransaction).toHaveBeenCalledTimes(3);
+    for (const [request] of signer.sendTransaction.mock.calls) expect(request).toMatchObject({ chainId: 11155111n, gasLimit: expect.any(BigInt) });
+  });
+  it("stops token setup after a rejected wallet request", async () => {
+    const { wallet, signer } = makeMockWallet();
+    signer.sendTransaction.mockRejectedValueOnce(Object.assign(new Error("Declined"), { code: 4001 }));
+    const stages: string[] = [];
+    await expect(acquireMockTokens(wallet, CONFIG, "5", { onTransactionState: state => stages.push(state.stage) })).rejects.toThrow("Wallet request rejected");
+    expect(stages).toEqual(["wallet", "rejected"]);
+    expect(signer.sendTransaction).toHaveBeenCalledTimes(1);
+  });
+  it("skips decryption for an uninitialized zero balance handle", async () => {
+    const { wallet } = makeMockWallet({ balanceHandle: "0x" + "00".repeat(32) });
+    const decrypt = vi.fn(async () => 99n);
+    expect((await readConfidentialTokenBalance(wallet, CONFIG, decrypt)).balance).toBe(0n);
+    expect(decrypt).not.toHaveBeenCalled();
+  });
   it("converts whole/decimal amounts using on-chain decimals", () => {
     expect(toTokenBaseUnits("1", 6)).toBe(1_000_000n);
     expect(toTokenBaseUnits("2.5", 6)).toBe(2_500_000n);

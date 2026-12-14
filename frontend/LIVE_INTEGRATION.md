@@ -1,6 +1,8 @@
 # CABO Live Frontend Integration Guide
 
-> **Application scope — 2026-12-14:** This guide records the incoming backend adapter contract, not authorization to enable its economic flow. The deployed contract requires positive stakes and confirmed funding. The application exposes only `createLiveReadAdapter(provider).readGameState(gameId)` and scoped initial private viewing. All game writes, timeout/recovery resolution, funding, operator approval and payout flows remain disconnected. See [INTEGRATION_STATUS.md](INTEGRATION_STATUS.md) for current implementation and evidence. Backend/Solidity and ABI files are unchanged.
+> **Interactive follow-up:** [MULTIPLAYER.md](MULTIPLAYER.md) is the current application-scope guide. Gameplay and valueless mock-token setup/funding/claims now use the existing adapters behind verified Sepolia deployment checks. The configured contract passes those checks. The sections below retain the original backend interface and historical integration notes. `resumePending` is an adapter helper using the existing proof methods; no ABI method was added.
+
+> **Latest application scope — 2026-12-14:** The user authorized gameplay using freely issued, valueless mock cUSDT and Sepolia test ETH for gas. The application now connects the required funding proofs, one-hour operator approval, gameplay, resolution and final mock-token claims. No real-money or mainnet flow is included. Backend/Solidity and ABI files are unchanged. The earlier non-wagering-only integration report is historical.
 
 For Developer A. All adapters are UI-agnostic and live in:
 - [src/lib/web3/token.ts](src/lib/web3/token.ts)
@@ -113,7 +115,7 @@ Decode revert data with `gameInterface.parseError(data)` (`src/lib/web3/contract
 
 1. `GameView.mode` now supports `"preview" | "practice" | "live"`.
 2. Non-economic optional live fields include `preset`, `maxPlayers`, creator, block number/timestamp, deadlines, pending resolution, transaction progress and spectator status. Existing `PlayerView.wallet` and stable seat/slot identities are reused. Stake, pot and funding metadata are not exposed to the shared UI.
-3. `ResultView` retains signed score, rank and winner. The reader maps finalized on-chain results by seat; no payout or claim fields are exposed.
+3. `ResultView` retains signed score, rank and winner. The reader maps finalized on-chain results by seat; mock-token allocation metadata stays separate from score/rank results.
 4. `PRESET_CLOCKS` records the documented presets, but live countdown duration comes from `getDurations`; its remaining time comes from the mined block timestamp and absolute deadline. Practice and preview retain their existing clocks.
 5. `PreviewAction.next` remains required for storyboards. Read-only live projections return an empty actions array. A future gameplay action union must be designed only when a supported free-to-play deployment exists; no fake storyboard destination is used for live operations.
 
@@ -152,4 +154,4 @@ The supported smoke test is public and read-only:
 SEPOLIA_RPC_URL=https://ethereum-sepolia-rpc.publicnode.com LIVE_GAME_ID=1 npm run live:e2e -- --read-only
 ```
 
-No wallet keys, signatures, token approvals or transactions are used. The CLI reads all addresses from the deployment configuration. The incoming progress callbacks and explicit gas limits are retained for a future separately authorized free-to-play deployment; they are not wired to funded-game action controls.
+No wallet keys, signatures, token approvals or transactions are used. The CLI reads all addresses from the deployment configuration. Progress callbacks and explicit gas limits are wired to the verified mock-token demo controls. The CLI remains read-only; manual signed testing uses the wallet UI.

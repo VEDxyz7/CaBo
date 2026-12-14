@@ -1,6 +1,8 @@
 # CABO frontend
 
-Root `frontend/` is the canonical Next.js application. The imported `backend/frontend/`, backend documents and all Solidity files are preserved. The primary experience is a **fully playable local bot practice mode** at `/play`, with a complete TypeScript engine expressly authorized for this mode. Solidity/FHE remains authoritative for on-chain play. Applicable PR #4 integration and verification are recorded in [INTEGRATION_STATUS.md](INTEGRATION_STATUS.md); live inspection is connected while game writes remain blocked by mandatory funding. See [the practice guide](PRACTICE.md), [earlier visual design notes](DESIGN.md) and [the cinematic landing world](CINEMATIC.md) and [the earlier full-site refinement report](REFINEMENT.md) and [the final frontend pass with browser evidence](FINAL-PASS.md). This application presents approved **free-to-play** CABO; it contains no stake, operator approval, escrow or outcome-payout interface.
+The current [multiplayer guide](MULTIPLAYER.md) documents the interactive 2–4-player Sepolia mock-cUSDT demo, token preparation, FHE/receipt recovery, deployment checks and manual testing steps. The configured deployment passes public compatibility checks. A real signed multiwallet match remains to be tested.
+
+Root `frontend/` is the canonical Next.js application. The imported `backend/frontend/`, backend documents and all Solidity files are preserved. The primary experience is a **fully playable local bot practice mode** at `/play`, with a complete TypeScript engine expressly authorized for this mode. Solidity/FHE remains authoritative for on-chain play. Applicable PR #4 integration and verification are recorded in [INTEGRATION_STATUS.md](INTEGRATION_STATUS.md); live gameplay commands and mock-token funding are connected behind verified deployment checks. See [the practice guide](PRACTICE.md), [earlier visual design notes](DESIGN.md) and [the cinematic landing world](CINEMATIC.md) and [the earlier full-site refinement report](REFINEMENT.md) and [the final frontend pass with browser evidence](FINAL-PASS.md). Practice remains free-to-play. The latest user authorization also permits valueless mock-token seat funding and final allocations on Sepolia; no real funds or mainnet flows are supported.
 
 ## Run locally
 
@@ -110,23 +112,23 @@ Framework behavior was checked against the installed Next guides in `node_module
 
 Wallet wrapping was checked against [official ethers BrowserProvider documentation](https://docs.ethers.org/v6/api/providers/#BrowserProvider). Public decryption semantics were checked against [official Zama public decryption documentation](https://docs.zama.org/protocol/solidity-guides/smart-contract/oracle): public access is permanent, and receiving Solidity must verify returned proofs with `FHE.checkSignatures`.
 
-The incoming PR pins `@zama-fhe/relayer-sdk@0.4.1` and adds WASM files. That exact version is retained despite npm's deprecation notice. No Wagmi/RainbowKit dependencies are introduced. The SDK is lazily imported for authorized initial private views; practice remains independent.
+The incoming PR pins `@zama-fhe/relayer-sdk@0.4.1` and adds WASM files. That exact version is retained despite npm's deprecation notice. No Wagmi/RainbowKit dependencies are introduced. The SDK is lazily imported for authorized private card/balance views; practice remains independent.
 
 ## Live boundary
 
-The canonical current account of deployment, capabilities, clocks, recovery, tests and limitations is [INTEGRATION_STATUS.md](INTEGRATION_STATUS.md). [LIVE_INTEGRATION.md](LIVE_INTEGRATION.md) preserves the incoming adapter signatures and includes an explicit application-scope restriction.
+The canonical current account of deployment, capabilities, clocks, recovery, tests and limitations is [MULTIPLAYER.md](MULTIPLAYER.md). [INTEGRATION_STATUS.md](INTEGRATION_STATUS.md) preserves the historical first integration report. [LIVE_INTEGRATION.md](LIVE_INTEGRATION.md) preserves the incoming adapter signatures and includes an explicit application-scope restriction.
 
 Addresses come from `../backend/deployments/sepolia.json`. Connect a Sepolia wallet, or set `NEXT_PUBLIC_SEPOLIA_RPC_URL` for public reads without a wallet. For example:
 
 ```sh
-NEXT_PUBLIC_SEPOLIA_RPC_URL=https://ethereum-sepolia-rpc.publicnode.com npm run dev -- --hostname 127.0.0.1
+NEXT_PUBLIC_SEPOLIA_RPC_URL=https://sepolia.drpc.org npm run dev -- --hostname 127.0.0.1
 ```
 
-Open `/live?game=1`. Public state is anchored to a single mined block; events and six-second polling trigger refreshes. URLs and local storage retain only the public game ID and wallet-provider preference. Private plaintext is never persisted or logged. Restoring a previously authorized wallet uses `eth_accounts`, never an automatic connection/signature request. Account/network/disconnect events invalidate private state.
+Open `/live?game=1`. Public state is anchored to a single mined block; events and periodic polling trigger refreshes. URLs and local storage retain public game IDs, wallet-provider preference and wallet/chain-scoped pending transaction hashes for receipt recovery. Private plaintext is never persisted or logged. Restoring a previously authorized wallet uses `eth_accounts`, never an automatic connection/signature request. Account/network/disconnect events invalidate private state.
 
-The read-only capability set in `live.ts` exposes no signer or transaction method. UI actions do not call token, funding, game-move, reveal-resolution, recovery or payout methods. Initial private peeks request only the connected player's occupied bottom two cards in `INITIAL_PEEK`; the relayer enforces actual ACLs. Results are accepted only from finalized chain state, never computed by practice or by the UI. Sepolia ETH pays gas for future supported transactions; local practice and public reads send none.
+The public adapter remains read-only. Verified connected sessions use the same live adapter for game moves, mock-token funding, FHE resolution, timeout recovery and final mock-token claims. The relayer enforces actual ACLs; private displays are phase/viewer/instance scoped. Results come from finalized chain state. Sepolia test ETH pays transaction gas; practice and public reads send no transactions.
 
-The existing backend findings H1–H4 remain review gates; the incoming PR's full-game test report is not a security audit. The integration does not fix Solidity confidentiality, liveness or hand-capacity issues.
+The existing backend findings H2–H4 remain limitations; H1 describes the required mock-token funding rather than a disabled demo path; the incoming PR's full-game test report is not a security audit. The integration does not fix Solidity confidentiality, liveness or hand-capacity issues.
 
 ## Verification
 

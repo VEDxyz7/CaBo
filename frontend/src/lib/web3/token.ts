@@ -1,4 +1,4 @@
-import { Contract, getAddress, parseUnits } from "ethers";
+import { Contract, ZeroHash, getAddress, parseUnits } from "ethers";
 import type { Provider } from "ethers";
 import {
   assertSepoliaChainId,
@@ -6,6 +6,24 @@ import {
 } from "./wallet";
 import type { ConnectedWallet } from "./wallet";
 import type { Handle } from "./contracts";
+import { trackTransaction, type TransactionState } from "./lifecycle";
+import type { TransactionResponse } from "ethers";
+export interface TokenOperationOptions {
+  beforeTransaction?: () => Promise<void>;
+  onTransactionState?: (state: TransactionState) => void;
+  onStep?: (step: "mint" | "reset-approval" | "approve" | "wrap" | "operator") => void;
+}
+async function sendTokenTransaction(options: TokenOperationOptions, step: Parameters<NonNullable<TokenOperationOptions["onStep"]>>[0], request: () => Promise<TransactionResponse>) {
+  await options.beforeTransaction?.(); options.onStep?.(step);
+  let hash: string | undefined, failure: string | undefined;
+  await trackTransaction(request, state => {
+    if (state.hash) hash = state.hash;
+    if (state.stage === "error" || state.stage === "rejected") failure = state.message ?? "Test-token transaction interrupted.";
+    options.onTransactionState?.(state);
+  }, async () => undefined);
+  if (failure || !hash) throw new Error(failure ?? "Test-token transaction was not confirmed.");
+  return hash;
+}
 
 export const DEFAULT_OPERATOR_APPROVAL_SECONDS = 3600;
 const ERC7984_INTERFACE_ID = "0x4958f2a4";
@@ -183,6 +201,7 @@ export async function acquireMockTokens(
   wallet: ConnectedWallet,
   configuration: TokenConfiguration,
   wholeTokenAmount: string,
+  options: TokenOperationOptions = {},
 ): Promise<MockTokenAcquisition> {
   await requireConnectedAccount(wallet);
   const verified = await verifyTokenConfiguration(wallet.provider, configuration);
@@ -201,8 +220,7 @@ export async function acquireMockTokens(
     () => underlying.mint.estimateGas(wallet.address, amount),
     300_000n,
   );
-  const mintTransaction = await underlying.mint(wallet.address, amount, { gasLimit: mintGas });
-  const mintTransactionHash = await waitForSuccess(mintTransaction);
+  const mintTransactionHash = await sendTokenTransaction(options, "mint", () => underlying.mint(wallet.address, amount, { gasLimit: mintGas, chainId: SEPOLIA_CHAIN_ID }));
 
   const currentAllowance = BigInt(
     await underlying.allowance(wallet.address, verified.wrapperAddress),
@@ -214,8 +232,7 @@ export async function acquireMockTokens(
       () => underlying.approve.estimateGas(verified.wrapperAddress, 0n),
       300_000n,
     );
-    const resetTransaction = await underlying.approve(verified.wrapperAddress, 0n, { gasLimit: resetGas });
-    resetApprovalTransactionHash = await waitForSuccess(resetTransaction);
+    resetApprovalTransactionHash = await sendTokenTransaction(options, "reset-approval", () => underlying.approve(verified.wrapperAddress, 0n, { gasLimit: resetGas, chainId: SEPOLIA_CHAIN_ID }));
   }
 
   const approveGas = await bufferedGasLimit(
@@ -223,16 +240,14 @@ export async function acquireMockTokens(
     () => underlying.approve.estimateGas(verified.wrapperAddress, amount),
     300_000n,
   );
-  const approvalTransaction = await underlying.approve(verified.wrapperAddress, amount, { gasLimit: approveGas });
-  const approvalTransactionHash = await waitForSuccess(approvalTransaction);
+  const approvalTransactionHash = await sendTokenTransaction(options, "approve", () => underlying.approve(verified.wrapperAddress, amount, { gasLimit: approveGas, chainId: SEPOLIA_CHAIN_ID }));
 
   const wrapGas = await bufferedGasLimit(
     wallet.provider,
     () => wrapper.wrap.estimateGas(wallet.address, amount),
     1_500_000n,
   );
-  const wrapTransaction = await wrapper.wrap(wallet.address, amount, { gasLimit: wrapGas });
-  const wrapTransactionHash = await waitForSuccess(wrapTransaction);
+  const wrapTransactionHash = await sendTokenTransaction(options, "wrap", () => wrapper.wrap(wallet.address, amount, { gasLimit: wrapGas, chainId: SEPOLIA_CHAIN_ID }));
 
   return {
     amount,
@@ -248,6 +263,7 @@ export async function grantGameOperatorApproval(
   configuration: TokenConfiguration,
   gameAddressValue: string,
   approvalSeconds = DEFAULT_OPERATOR_APPROVAL_SECONDS,
+  options: TokenOperationOptions = {},
 ): Promise<{ readonly expiresAt: bigint; readonly transactionHash: string }> {
   await requireConnectedAccount(wallet);
   const verified = await verifyTokenConfiguration(wallet.provider, configuration);
@@ -280,8 +296,7 @@ export async function grantGameOperatorApproval(
     () => wrapper.setOperator.estimateGas(gameAddress, expiresAt),
     300_000n,
   );
-  const approvalTransaction = await wrapper.setOperator(gameAddress, expiresAt, { gasLimit: operatorGas });
-  const transactionHash = await waitForSuccess(approvalTransaction);
+  const transactionHash = await sendTokenTransaction(options, "operator", () => wrapper.setOperator(gameAddress, expiresAt, { gasLimit: operatorGas, chainId: SEPOLIA_CHAIN_ID }));
   if ((await wrapper.isOperator(wallet.address, gameAddress)) !== true) {
     throw new Error("The wrapper did not confirm the game operator approval");
   }
@@ -297,19 +312,13 @@ export async function readConfidentialTokenBalance(
   const verified = await verifyTokenConfiguration(wallet.provider, configuration);
   const wrapper = new Contract(verified.wrapperAddress, wrapperAbi, wallet.provider);
   const handle = String(await wrapper.confidentialBalanceOf(wallet.address)) as Handle;
-  const balance = await userDecryptBalance(handle, verified.wrapperAddress);
+  const balance = handle === ZeroHash ? 0n : await userDecryptBalance(handle, verified.wrapperAddress);
   return { handle, balance, decimals: verified.decimals };
 }
 
-async function waitForSuccess(transaction: {
-  readonly hash: string;
-  wait(): Promise<{ readonly status: number | null } | null>;
-}): Promise<string> {
-  const receipt = await transaction.wait();
-  if (receipt === null || receipt.status !== 1) {
-    throw new Error(`Transaction ${transaction.hash} was not confirmed successfully`);
-  }
-  return transaction.hash;
+export async function readGameOperatorStatus(provider: Provider, configuration: TokenConfiguration, owner: string, game: string): Promise<boolean> {
+  assertSepoliaChainId((await provider.getNetwork()).chainId);
+  return Boolean(await new Contract(configuration.wrapperAddress, wrapperAbi, provider).isOperator(getAddress(owner), getAddress(game)));
 }
 
 export { SEPOLIA_CHAIN_ID };

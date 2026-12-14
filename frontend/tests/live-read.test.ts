@@ -1,6 +1,6 @@
 import { Interface } from "ethers";
 import { describe, expect, it, vi } from "vitest";
-import { gameAbi } from "@/lib/web3/contracts";
+import { readConfirmedGame, gameAbi } from "@/lib/web3/contracts";
 import { createLiveReadAdapter } from "@/game/adapters/live";
 import { SEPOLIA_DEPLOYMENT } from "@/lib/web3/config";
 const iface = new Interface(gameAbi);
@@ -24,6 +24,7 @@ function providerFor(phase = 0, count = 4, finalized = false) {
         case "getEndgameState": return out([false, 0, 0]);
         case "getSeat": return out([wallet(seat), 2]);
         case "ready": return out([false]);
+        case "getDrawnCard": return out(["0x" + "22".repeat(32), 99]);
         case "getPlayerHand": return out([[['0x' + '11'.repeat(32), seat + 1, true]]]);
         case "getPendingDisclosure": return out([4, 7, 1, '0x' + '11'.repeat(32), '0x' + '00'.repeat(32)]);
         case "getFinalRevealProgress": return out([count, 2, finalized ? 2 : 1, finalized]);
@@ -68,6 +69,16 @@ describe("single-block read-only adapter", () => {
     const game = await createLiveReadAdapter(provider as never).readGameState(1n);
     expect(game.pendingResolution).toEqual({ kind: 4, requestId: 7n });
     expect(game.recoveryDeadline).toBe(1200n);
+  });
+  it("uses a pinned viewer-authorized draw getter and never requests another player's draw", async () => {
+    const { provider, calls } = providerFor(5, 4);
+    const own = await readConfirmedGame(provider as never, SEPOLIA_DEPLOYMENT.gameAddress, 1n, wallet(0));
+    expect(own.drawnCard?.instanceId).toBe(99n);
+    expect(provider.call).toHaveBeenCalledWith(expect.objectContaining({ from: wallet(0), blockTag: 100 }));
+    calls.length = 0;
+    const opponent = await readConfirmedGame(provider as never, SEPOLIA_DEPLOYMENT.gameAddress, 1n, wallet(1));
+    expect(opponent.drawnCard).toBeUndefined();
+    expect(calls).not.toContain("getDrawnCard");
   });
   it("rejects unsupported chains and missing deployment code", async () => {
     const { provider } = providerFor();

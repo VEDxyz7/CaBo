@@ -4,7 +4,7 @@ import { readLiveConfig, type LiveConfig } from "@/lib/web3/config";
 import { readConfirmedGame, gameAbi, gameInterface, type Handle } from "@/lib/web3/contracts";
 import type { FheClientPort } from "@/lib/web3/fhe";
 import { trackTransaction, type TransactionState } from "@/lib/web3/lifecycle";
-import { assertSepoliaChainId, type ConnectedWallet } from "@/lib/web3/wallet";
+import { assertSepoliaChainId, SEPOLIA_CHAIN_ID, type ConnectedWallet } from "@/lib/web3/wallet";
 import { PHASES, type Phase, type PlayerView, type SlotView } from "@/game/types";
 
 export const FUNDING_STATUSES = [
@@ -121,6 +121,8 @@ export interface LiveAdapterOptions {
   readonly fheClient: FheClientPort;
   readonly gameAddress?: string;
   readonly env?: Record<string, string | undefined>;
+  readonly beforeTransaction?: () => Promise<void>;
+  readonly disableAbandonment?: boolean;
   readonly onTransactionState?: (state: TransactionState) => void;
 }
 
@@ -208,6 +210,7 @@ export function createLiveLobbyAdapter(options: LiveAdapterOptions) {
     args: readonly unknown[],
     refresh: () => Promise<void> = async () => undefined,
   ): Promise<LiveTxResult> => {
+    await options.beforeTransaction?.();
     await assertReady();
     const contract = writeContract();
     const method = contract.getFunction(contractMethod);
@@ -221,7 +224,7 @@ export function createLiveLobbyAdapter(options: LiveAdapterOptions) {
 
     await trackTransaction(
       async () => {
-        const tx = (await method(...args, { gasLimit })) as TransactionResponse;
+        const tx = (await method(...args, { gasLimit, chainId: SEPOLIA_CHAIN_ID })) as TransactionResponse;
         submittedTx = tx;
         return tx;
       },
@@ -325,6 +328,7 @@ export function createLiveLobbyAdapter(options: LiveAdapterOptions) {
     let gameId: bigint | null = null;
     if (receipt) {
       for (const log of receipt.logs) {
+        if (log.address.toLowerCase() !== gameAddress.toLowerCase()) continue;
         try {
           const parsed = gameInterface.parseLog({ topics: [...log.topics], data: log.data });
           if (parsed?.name === "GameCreated") {
@@ -515,7 +519,7 @@ export function createLiveLobbyAdapter(options: LiveAdapterOptions) {
     const recoveryDeadline = BigInt(state.recoveryDeadline);
     const lastProgressAt = BigInt(state.lastProgressAt);
 
-    if (phaseIndex < 14 && lastProgressAt > 0n && now >= lastProgressAt + 1800n) {
+    if (!options.disableAbandonment && phaseIndex < 14 && lastProgressAt > 0n && now >= lastProgressAt + 1800n) {
       const res = await abandonGame(gameId);
       return { ...res, action: "abandonGame" };
     }
@@ -559,11 +563,13 @@ export function createLiveLobbyAdapter(options: LiveAdapterOptions) {
     };
   };
 
-  const resolveFinalRevealChunk = async (gameId: bigint, chunkIndex: number): Promise<LiveTxResult> => {
+  const resolveFinalRevealChunk = async (gameId: bigint, chunkIndex: number, onProgress?: (progress: AutoResolveProgress) => void): Promise<LiveTxResult> => {
     await assertReady();
     const chunk = await readContract().getFinalRevealChunk(gameId, chunkIndex);
     const handles = Array.from(chunk.handles as string[]) as Handle[];
+    onProgress?.({ stage: "decrypting", operation: "finalReveal", attempt: chunkIndex + 1 });
     const proof = await fheClient.publicDecrypt(handles);
+    onProgress?.({ stage: "resolving", operation: "finalReveal", attempt: chunkIndex + 1 });
     return sendContractCall("resolveFinalRevealChunk", "resolveFinalRevealChunk", [
       gameId,
       chunkIndex,
@@ -573,15 +579,70 @@ export function createLiveLobbyAdapter(options: LiveAdapterOptions) {
     ]);
   };
 
-  const resolveAllFinalRevealChunks = async (gameId: bigint): Promise<readonly LiveTxResult[]> => {
+  const resolveAllFinalRevealChunks = async (gameId: bigint, onProgress?: (progress: AutoResolveProgress) => void, onChunk?: () => Promise<void>): Promise<readonly LiveTxResult[]> => {
     const progress = await readFinalRevealState(gameId);
     const results: LiveTxResult[] = [];
     for (let chunkIndex = 0; chunkIndex < progress.chunkCount; chunkIndex += 1) {
       const chunk = await readContract().getFinalRevealChunk(gameId, chunkIndex);
       if (Boolean(chunk.verified)) continue;
-      results.push(await resolveFinalRevealChunk(gameId, chunkIndex));
+      try { results.push(await resolveFinalRevealChunk(gameId, chunkIndex, onProgress)); }
+      catch (error) {
+        // Another client may have verified this exact chunk while our proof was in flight.
+        const latest = await readContract().getFinalRevealChunk(gameId, chunkIndex);
+        if (!Boolean(latest.verified)) throw error;
+      }
+      await onChunk?.();
     }
     return results;
+  };
+
+  const resumePending = async (gameId: bigint, onProgress?: (progress: AutoResolveProgress) => void, maxAttempts = 12, operation = "resumePending"): Promise<readonly LiveTxResult[]> => {
+    const resolvedTxs: LiveTxResult[] = [];
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      const state = await readContract().getGameState(gameId);
+      const phaseIndex = Number(state.phase);
+      if (phaseIndex !== 2 && phaseIndex !== 6 && phaseIndex !== 9) {
+        onProgress?.({ stage: "done", operation });
+        return resolvedTxs;
+      }
+      const pending = await readPendingDisclosure(gameId);
+      onProgress?.({
+        stage: "decrypting",
+        operation,
+        pendingKind: pending.kind,
+        attempt,
+      });
+      const proof = await fheClient.publicDecrypt(pending.handles);
+      const latest = await readContract().getGameState(gameId);
+      if (![2, 6, 9].includes(Number(latest.phase))) continue;
+      const current = await readPendingDisclosure(gameId);
+      if (current.requestId !== pending.requestId || current.kind !== pending.kind) continue;
+      onProgress?.({
+        stage: "resolving",
+        operation,
+        pendingKind: pending.kind,
+        attempt,
+      });
+      if (phaseIndex === 2) {
+        resolvedTxs.push(
+          await sendContractCall("resolveStarter", "resolveStarter", [
+            gameId,
+            proof.abiEncodedClearValues,
+            proof.decryptionProof,
+          ]),
+        );
+      } else {
+        const gasOp: LiveGasOperation = pending.kind === 10 ? "resolveDisclosureSnap" : "resolveDisclosure";
+        resolvedTxs.push(
+          await sendContractCall("resolveDisclosure", gasOp, [
+            gameId,
+            proof.abiEncodedClearValues,
+            proof.decryptionProof,
+          ]),
+        );
+      }
+    }
+    throw new Error("Pending operation needs another confirmed refresh before retrying.");
   };
 
   const executeWithAutoResolve = async (
@@ -595,52 +656,8 @@ export function createLiveLobbyAdapter(options: LiveAdapterOptions) {
       onProgress?.({ stage: "sent", operation });
       const actionTx = await runAction();
       onProgress?.({ stage: "confirming", operation, txHash: actionTx.txHash });
-      const resolvedTxs: LiveTxResult[] = [];
-
-      for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-        const state = await readContract().getGameState(gameId);
-        const phaseIndex = Number(state.phase);
-        if (phaseIndex !== 2 && phaseIndex !== 6 && phaseIndex !== 9) {
-          onProgress?.({ stage: "done", operation, txHash: actionTx.txHash });
-          return { actionTx, resolvedTxs };
-        }
-        const pending = await readPendingDisclosure(gameId);
-        onProgress?.({
-          stage: "decrypting",
-          operation,
-          txHash: actionTx.txHash,
-          pendingKind: pending.kind,
-          attempt,
-        });
-        const proof = await fheClient.publicDecrypt(pending.handles);
-        onProgress?.({
-          stage: "resolving",
-          operation,
-          txHash: actionTx.txHash,
-          pendingKind: pending.kind,
-          attempt,
-        });
-        if (phaseIndex === 2) {
-          resolvedTxs.push(
-            await sendContractCall("resolveStarter", "resolveStarter", [
-              gameId,
-              proof.abiEncodedClearValues,
-              proof.decryptionProof,
-            ]),
-          );
-        } else {
-          const gasOp: LiveGasOperation = pending.kind === 10 ? "resolveDisclosureSnap" : "resolveDisclosure";
-          resolvedTxs.push(
-            await sendContractCall("resolveDisclosure", gasOp, [
-              gameId,
-              proof.abiEncodedClearValues,
-              proof.decryptionProof,
-            ]),
-          );
-        }
-      }
-
-      throw new Error(`Auto-resolver exceeded ${maxAttempts} pending disclosure attempts for ${operation}.`);
+      const resolvedTxs = await resumePending(gameId, onProgress, maxAttempts, operation);
+      return { actionTx, resolvedTxs };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       onProgress?.({ stage: "failed", operation, error: message });
@@ -686,6 +703,7 @@ export function createLiveLobbyAdapter(options: LiveAdapterOptions) {
     resolveFinalRevealChunk,
     resolveAllFinalRevealChunks,
     executeWithAutoResolve,
+    resumePending,
   };
 }
 

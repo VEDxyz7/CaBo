@@ -50,9 +50,9 @@ describe("CABO routes", () => {
   it("keeps live mode read-only and free of simulated results", () => {
     render(<WalletSession><LiveClient/></WalletSession>);
     expect(screen.getByRole("button", { name: "Read public state" })).toBeDisabled();
-    expect(screen.getByText("Game entry requires a contract update.")).toBeVisible();
+    expect(screen.getByText("Connect a wallet to play the Sepolia demo.")).toBeVisible();
     expect(screen.queryByRole("button", { name: /Draw a card/ })).not.toBeInTheDocument();
-    expect(screen.getByText(/requires token stakes/)).toBeVisible();
-    expect(screen.getByText("Disabled · funding dependency")).toBeVisible();
+    expect(screen.getByText(/freely minted mock cUSDT/)).toBeVisible();
+    expect(screen.getByText("Connect and verify the demo wallet")).toBeVisible();
   });
 });

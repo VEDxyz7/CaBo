@@ -1,6 +1,6 @@
 import type { TransactionResponse } from "ethers";
 export type TransactionState = { stage: "idle" | "wallet" | "submitted" | "confirmed" | "rejected" | "error"; hash?: string; message?: string };
-/** Infrastructure only. No live action is wired to this runner until the scope/deployment gates clear. */
+/** Shared wallet/submission/receipt lifecycle. Callers enforce deployment and operation eligibility. */
 export async function trackTransaction(request: () => Promise<TransactionResponse>, update: (state: TransactionState) => void, refresh: () => Promise<void>): Promise<void> {
   update({ stage: "wallet" });
   try {

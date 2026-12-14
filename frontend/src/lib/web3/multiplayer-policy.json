@@ -1,0 +1,13 @@
+{
+  "mode": "mock-token",
+  "nonWagering": false,
+  "reviewedRuntimeCodeHash": "0x48ce05e5b08df147d7e5823aa0402755ca2a9262495b7226d42cea6ef2892a7e",
+  "underlyingAddress": "0xa7dA08FafDC9097Cc0E7D4f113A61e31d7e8e9b0",
+  "registryAddress": "0x2f0750Bbb0A246059d80e94c454586a7F27a128e",
+  "wrapperRuntimeCodeHash": "0x864cc9ad53b338b82da1f7cab85ab0b3d5c8861acb422b6fec63cf36234f36a6",
+  "underlyingRuntimeCodeHash": "0x8af98e1e713811b600f06c8c7ae4834e974efc30de6eebdb746e0aaa39718269",
+  "registryRuntimeCodeHash": "0x864cc9ad53b338b82da1f7cab85ab0b3d5c8861acb422b6fec63cf36234f36a6",
+  "demoStakeBaseUnits": "1000000",
+  "demoMintWholeTokens": "5",
+  "note": "User-authorized Sepolia-only simulation with freely minted mock cUSDT and test ETH gas. No real funds, redemption, purchase, bridge or cash-out UI. Game/wrapper addresses come from backend/deployments/sepolia.json."
+}
