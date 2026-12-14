@@ -1,175 +1,85 @@
 # CABO frontend
 
-The current [multiplayer guide](MULTIPLAYER.md) documents the interactive 2–4-player Sepolia mock-cUSDT demo, token preparation, FHE/receipt recovery, deployment checks and manual testing steps. The configured deployment passes public compatibility checks. A real signed multiwallet match remains to be tested.
+The canonical Next.js application shares its cards, table, selections, clocks and results across live Sepolia games, local practice and developer previews. [Project overview](../README.md) · [adapter interface](LIVE_INTEGRATION.md) · [practice behavior](PRACTICE.md) · [asset credits](ASSETS.md).
 
-Root `frontend/` is the canonical Next.js application. The imported `backend/frontend/`, backend documents and all Solidity files are preserved. The primary experience is a **fully playable local bot practice mode** at `/play`, with a complete TypeScript engine expressly authorized for this mode. Solidity/FHE remains authoritative for on-chain play. Applicable PR #4 integration and verification are recorded in [INTEGRATION_STATUS.md](INTEGRATION_STATUS.md); live gameplay commands and mock-token funding are connected behind verified deployment checks. See [the practice guide](PRACTICE.md), [earlier visual design notes](DESIGN.md) and [the cinematic landing world](CINEMATIC.md) and [the earlier full-site refinement report](REFINEMENT.md) and [the final frontend pass with browser evidence](FINAL-PASS.md). Practice remains free-to-play. The latest user authorization also permits valueless mock-token seat funding and final allocations on Sepolia; no real funds or mainnet flows are supported.
+## Setup
 
-## Run locally
-
-Use Node 24.12+ in the 24.x line and npm 11+.
+Node 24.12+ in the 24.x line, npm 11+:
 
 ```sh
 cd frontend
 npm ci --engine-strict --strict-peer-deps
-npm run dev -- --hostname 127.0.0.1
+npm run dev
 ```
 
-Open **`http://127.0.0.1:3000/play`** to play. Choose 1–3 bots, Easy/Medium/Hard and casual/standard clocks. No wallet, RPC, environment file or token is required. Restart, rematch and exit are implemented; matches are ephemeral in this tab.
+Open http://localhost:3000. If occupied, use `npm run dev -- --port 3001`. Root `backend/` must be present: configuration imports `../backend/deployments/sepolia.json`. No database or separate application server is required.
 
-| Route | Experience |
+| Route | Purpose |
 | --- | --- |
-| `/` | The Emerald Chamber: one continuous scroll-controlled Three.js tower, window, chamber and card-table journey |
-| `/play` | Randomized complete matches against 1–3 automatic bots, setup, difficulty, clocks and rematch |
-| `/lobby` | Historical developer lobby. Create/join a **local example** room; configure 2–4 seats, add prepared guests, copy room ID and start a scenario |
-| `/preview` | Separate developer storyboards: scenario selection, viewer switching and presentation clocks |
-| `/preview?scenario=setup` | Deal, starter, initial peek and Ready walkthrough |
-| `/preview?scenario=power-12` | Queen pair selection, private peek and swap/keep choice |
-| `/preview?scenario=snap-opponent` | Snap validation followed by a separate transfer choice |
-| `/preview?scenario=ties` | Prepared results with negative scores, an empty hand and shared ranks |
-| `/how-to-play` | Accessible rules with visual cards and links into examples |
-| `/live` | Real Sepolia game inspection in the shared table, block-based clocks, permitted initial peeks and verified results |
+| `/` | Cinematic Three.js landing with static/reduced-motion fallback |
+| `/play` | Independent local practice with 1–3 bots, difficulty and clock options |
+| `/lobby` | Connected multiplayer; prepared preview when no wallet is connected |
+| `/live?game=ID` | Verified connected multiplayer or public inspection |
+| `/preview` | Prepared developer scenarios; never blockchain outcomes |
+| `/how-to-play` | Player-facing rules and Demo clock explanation |
 
-**Only `/preview`** is a finite storyboard, **not a playable rules simulator, networked multiplayer service or cryptographically secure game**. Select highlighted example targets, confirm/cancel selections, advance prepared outcomes, switch player perspective, pause the local clock or restart. A source choice is offered only after the prepared correct-opponent result. The timeout example uses a fixed authored outcome; it does not generate randomness. Other players' final turns are explicitly skipped forward through authored snapshots.
+Wallet integration uses EIP-6963 discovery and ethers, without Wagmi/RainbowKit. Reconnection uses already-authorized accounts; account/network/disconnect events dispose the session and private display. Private values are neither persisted nor logged. Public game IDs, wallet-provider preference and wallet/chain-scoped pending transaction hashes support recovery.
 
-Clocks use the standard 15/40/15/5/10/60-second budgets. Some frames start with a specified remaining budget, such as nine saved snap seconds. Reaching zero never calculates a result or advances game state. The walkthrough controls can still be used after preview-clock expiry. Initial Ready and changing a face-down display do not imply permission revocation or erased knowledge.
+For wallet-free public reads, set `NEXT_PUBLIC_SEPOLIA_RPC_URL` to a public HTTP(S) endpoint, for example `https://sepolia.drpc.org`. It is browser-visible. `.env.example` contains no credentials. Wallets need Sepolia test ETH for gas; practice and public reads send no transactions.
 
-## Scenarios
+## Manual multiplayer test
 
-All 24 scenarios are available in the table selector:
+Use 2–4 separate profiles/wallets on Sepolia. No keys or recovery phrases are entered into the website or scripts.
 
-- `two`, `three`, `four`: corresponding table layouts and guided draw-to-results path.
-- `setup`: encrypted dealing, random-starter presentation, bottom-two peek and Ready.
-- `draw`: private draw, direct discard or confirmed replacement.
-- `power-7`, `power-8`, `power-9`, `power-10`, `power-11`, `power-12`: all six power values and skip controls.
-- `snap-own`, `snap-own-wrong`, `snap-opponent`, `snap-opponent-wrong`: all four snap outcomes, public throw, hidden penalties and stable holes.
-- `transfer`: post-validation source selection or timeout example; resume nine saved seconds.
-- `expanded`: eight slots, including stable holes; the hand scrolls without compacting positions.
-- `pending`: simulated wallet confirmation/rejection, submission, confirmation and computation.
-- `decryption`: recovery presentation, public disclosure and retry.
-- `stale`: rejection without penalties, then refreshed target.
-- `timeout`: elapsed transfer selection requiring an explicit resolution example.
-- `cabo`: post-snap call/continue, caller exclusion, final turns, final snaps and reveal. The final snap supports a transfer continuation that resumes 32 saved seconds.
-- `reveal`: partial chunk verification and remaining-result retry.
-- `ties`: prepared scores −1, −1, 0, 5 and ranks 1, 1, 3, 4.
+1. Connect at `/lobby`. Get 5 freely issued demo cUSDT: confirm mint, exact underlying approval and wrap. A pre-existing allowance adds a reset transaction. Optionally request your own confidential balance through a scoped signature.
+2. Authorize the configured demo game for one hour. The permission expires and is not amount-limited; the UI requests it separately.
+3. The creator chooses 2/3/4 seats and creates a lobby, then joins it. Creation does not automatically seat the creator. Every seat uses 1 mock cUSDT. Join follows the stored funding-validity handle through public decryption and `confirmFunding`; confirm its follow-up wallet prompt.
+4. Share the numeric game ID or `/live?game=ID` URL. Other wallets join and confirm funding. Verify identical seats/status across profiles. Pending proofs can be resumed; rejected funding requires leaving, getting tokens and rejoining.
+5. Start as creator once at least two occupied seats are funded. Confirm per-seat dealing and starter proof prompts. Each player explicitly requests the authorized initial bottom-two view, then chooses Ready to hide it.
+6. Draw, request the authorized private draw, discard or replace an occupied slot. Exercise 7/8 and 9/10 peeks, Jack blind swaps and Queen peek/swap/keep. Verify recipients of blind transfers get no blanket view.
+7. Test correct/wrong own/opponent snaps, current discard-version races, unseen penalties and the separate transfer selection. Allow action/transfer deadlines to expire and verify timeout prompts, rejection and retry.
+8. Refresh during FHE and resume pending proofs. Refresh after broadcast and recover the original receipt. Test wallet/account/network changes and temporary RPC loss. Original actions must never replay automatically.
+9. Call CABO in the post-snap decision stage. Finish every remaining final turn and final snaps. Verify every reveal chunk before scores, including four-player games and shared winners.
+10. Each winning wallet chooses **Claim demo tokens** and confirms the transaction. The panel lists contract-provided allocations and claim states; **Mock-token payouts complete** appears only after every winner’s mined claim event. Private balances need a separate authorized request. Return to the lobby and repeat for each player count.
 
-Each perspective receives a separately projected `GameView`. Hidden card objects have only `{ visibility: "hidden" }`; identity is absent from their DOM, labels and player-facing props. Fixture plaintext remains inspectable in application source/bundle. That is why mock privacy is **not encryption**.
+These are valueless test tokens. There is no purchase, redemption, bridge, cash-out or mainnet flow. The frontend does not initiate abandonment; existing abandoned games can expose the contract’s mock refund method.
 
-## Structure
+## State, privacy and recovery
 
-```text
-src/
-├── app/
-│   ├── page.tsx, layout.tsx, globals.css, polish.css, not-found.tsx
-│   ├── error.tsx, loading.tsx, icon.svg, fonts/
-│   ├── play/page.tsx
-│   ├── lobby/page.tsx
-│   ├── preview/page.tsx
-│   ├── how-to-play/page.tsx
-│   └── live/page.tsx
-├── components/
-│   ├── game/
-│   │   ├── playing-card.tsx, game-table.tsx, countdown.tsx
-│   │   ├── practice-client.tsx
-│   │   ├── preview-client.tsx, lobby-client.tsx, live-client.tsx
-│   │   └── results.tsx, status-panel.tsx
-│   ├── landing/card-scene.tsx, landing-motion.tsx
-│   ├── layout/site-header.tsx, site-footer.tsx, wallet-control.tsx
-│   └── ui/icon.tsx, modal.tsx, brand-mark.tsx
-├── game/types.ts
-├── game/practice/        # engine, bot policies, observations, timers and controller
-├── game/adapters/preview.ts
-└── lib/web3/
-    ├── wallet.ts
-    ├── config.ts
-    ├── contracts.ts
-    ├── lifecycle.ts
-    ├── fhe.ts
-    └── abi/cabo-game.json
-tests/
-├── setup.ts
-├── page.test.tsx
-├── cards.test.tsx
-├── preview.test.tsx
-├── timers.test.tsx
-├── web3.test.ts
-├── landing-motion.test.tsx
-├── practice-engine.test.ts
-└── practice-ui.test.tsx
-```
+`src/game/live/session.ts` coordinates transport rather than implementing rules. Confirmed snapshots supply cards, phases, scores and allocations. Actions use `live.ts`, preserve explicit gas limits and recheck deployment compatibility before every follow-up transaction. One operation runs per session. Current phase/actor/slot/instance/discard-version checks prevent stale UI submissions; Solidity is final authority.
 
-`preview.ts` selects authored frames; it does not implement dealing, power/snap correctness, scoring, sampling, penalty allocation or general turn progression. Results are literal fixtures. Public topology/target snapshots persist between authored frames. UI eligibility and actor checks are presentation hints, never contract authorization.
+Progress comes from actual wallet, submission, receipt, decryption and resolver callbacks, without synthetic percentages. Public proofs continue through `executeWithAutoResolve`; final reveal processes every required chunk. A submitted hash is recovered rather than resent. If an RPC fails before returning a hash, inspect wallet activity and synchronize before deliberately retrying.
 
-## Reuse and dependencies
+Event reconstruction binds grants to game, viewer, encrypted handle and instance. Initial faces display only before Ready in initial peek; power faces are scoped to their current context; a private draw is fetched only for the active viewer. Ownership does not grant decryption. Hide/phase changes/disposal clear displayed plaintext, without claiming to revoke historical ACLs or erase memory.
 
-- Header/footer and the original emerald/navy/gold direction were evolved in the canonical app.
-- EIP-6963 discovery, explicit connection and Sepolia verification were adapted from `backend/frontend/src/lib/web3/wallet.ts`. Incoming token helpers are retained but never imported by application screens or exposed as game flows.
-- The game ABI was copied verbatim from `backend/contracts/sdk/abi/cabo-game.json`; a test detects drift.
-- The missing direct wallet dependency is now pinned as `ethers@6.17.0`. Its `ws` dependency is overridden to patched `8.23.0`; no force/legacy-peer flags were used. The final dependency audit must be rerun when versions change.
-- Next 16.5.1, React 19.3.1, TypeScript 5.9.3, Tailwind 4.3.5 and existing ESLint/Vitest infrastructure are retained. TypeScript targets ES2022 for native bigint support.
-- No additional UI, animation, font, icon or image package is needed. Cards, backs, textures and motion are local CSS/SVG. No remote asset requests are required.
+The log reader handles provider range limits without skipping blocks, replaces recent blocks for reorg handling and isolates concurrent games. Lobby funding uses getters without unnecessary history scans. Pruned history fails closed rather than inventing permissions or unpaid claims.
 
-Framework behavior was checked against the installed Next guides in `node_modules/next/dist/docs/app/getting-started/server-and-client-components.md` and `app/guides/testing/vitest.md`. The pinned jsdom version supports the current Node patch; the newer guide's suggested runtime does not justify an unrelated upgrade.
+Live countdowns derive from mined block timestamps and on-chain deadlines. Local interpolation only smooths rendering. Eligible timeouts recheck chain state and request a wallet transaction. Only one automatic attempt is made per game/phase/deadline/request identity; manual retry remains available. Separate clients can race and stale transactions can revert and cost test gas.
 
-Wallet wrapping was checked against [official ethers BrowserProvider documentation](https://docs.ethers.org/v6/api/providers/#BrowserProvider). Public decryption semantics were checked against [official Zama public decryption documentation](https://docs.zama.org/protocol/solidity-guides/smart-contract/oracle): public access is permanent, and receiving Solidity must verify returned proofs with `FHE.checkSignatures`.
-
-The incoming PR pins `@zama-fhe/relayer-sdk@0.4.1` and adds WASM files. That exact version is retained despite npm's deprecation notice. No Wagmi/RainbowKit dependencies are introduced. The SDK is lazily imported for authorized private card/balance views; practice remains independent.
-
-## Live boundary
-
-The canonical current account of deployment, capabilities, clocks, recovery, tests and limitations is [MULTIPLAYER.md](MULTIPLAYER.md). [INTEGRATION_STATUS.md](INTEGRATION_STATUS.md) preserves the historical first integration report. [LIVE_INTEGRATION.md](LIVE_INTEGRATION.md) preserves the incoming adapter signatures and includes an explicit application-scope restriction.
-
-Addresses come from `../backend/deployments/sepolia.json`. Connect a Sepolia wallet, or set `NEXT_PUBLIC_SEPOLIA_RPC_URL` for public reads without a wallet. For example:
-
-```sh
-NEXT_PUBLIC_SEPOLIA_RPC_URL=https://sepolia.drpc.org npm run dev -- --hostname 127.0.0.1
-```
-
-Open `/live?game=1`. Public state is anchored to a single mined block; events and periodic polling trigger refreshes. URLs and local storage retain public game IDs, wallet-provider preference and wallet/chain-scoped pending transaction hashes for receipt recovery. Private plaintext is never persisted or logged. Restoring a previously authorized wallet uses `eth_accounts`, never an automatic connection/signature request. Account/network/disconnect events invalidate private state.
-
-The public adapter remains read-only. Verified connected sessions use the same live adapter for game moves, mock-token funding, FHE resolution, timeout recovery and final mock-token claims. The relayer enforces actual ACLs; private displays are phase/viewer/instance scoped. Results come from finalized chain state. Sepolia test ETH pays transaction gas; practice and public reads send no transactions.
-
-The existing backend findings H2–H4 remain limitations; H1 describes the required mock-token funding rather than a disabled demo path; the incoming PR's full-game test report is not a security audit. The integration does not fix Solidity confidentiality, liveness or hand-capacity issues.
-
-## Verification
+## Verification and build
 
 ```sh
 npm run typecheck
 npm run lint
 npm test
 npm run build
-npm audit
+npm start
+SEPOLIA_RPC_URL=https://sepolia.drpc.org LIVE_GAME_ID=1 npm run live:e2e -- --read-only
 ```
 
-The production script uses Next's Webpack build. `npm start -- --hostname 127.0.0.1` serves the completed build; do not run dev and production servers on the same port simultaneously.
+The E2E CLI is public-read-only and never accesses wallet keys. Its retained full-flow driver is exercised by offline fixtures. Automated multiplayer coverage uses literal confirmed snapshots/receipts, not a second live rules engine or proof of real FHE security. The suite contains 255 cases, including 180 seeded practice matches within its practice regression cases.
 
-Tests cover public/private card rendering, absent hidden identities, stable slots/expanded hands, 2–4-player perspective layouts, action/selection/confirmation flows, six powers, snaps/transfers, saved-clock presentation, partial reveals, shared results, lobby interaction, configuration guards, ABI synchronization, wallet discovery, transaction receipt states and the injected decryption boundary. They test presentation, not a second rules engine or real FHE security.
+Actual recorded evidence: Sepolia game 1 finalized at the configured deployment and its 2-mock-cUSDT claim has receipt status 1 at block 12321083. On 2026-12-15 the public reader and connected native Chrome UI reconstructed **Mock-token payouts complete**. No new signed multiwallet match, private recipient-balance check or network transaction was performed by the integration agent. See [the root README](../README.md#sepolia-deployment) for the transaction link.
 
-Browser review uses actual Chrome desktop and a 390×844 responsive viewport. Extension-origin wallet warnings are separate from application output. Native dialog/focus behavior is browser behavior; jsdom uses a small dialog presentation shim for interaction tests. A unit-test pass alone does not establish real multiwallet or SDK operation.
+Production uses Next.js Webpack. Repository roots are explicit so backend and frontend lockfiles can coexist. SDK 0.4.1 initializes with the two versioned public WASM files; single-threaded execution does not require COOP/COEP headers. A known SDK worker circular-chunk warning remains. Hosting must include the traced backend deployment configuration and both WASM resources. No deployment is performed by these checks.
 
-Historical preview verification (2026-12-10, before bot practice): strict TypeScript, ESLint with zero warnings, all 51 Vitest tests and the Next.js Webpack production build passed. All 29 production HTTP smoke checks returned 200, covering the main routes, icon and every preview scenario. `npm audit` reported zero vulnerabilities after the pinned `ws` fix. Desktop and 390×844 mobile Chrome layouts were visually inspected. The browser had wallet-extension warnings and a DevTools CSP/eval issue; a pristine extension-free browser run has not been established. No application runtime error appeared in the inspected console messages. Live RPC, wallet signing and Zama services were not exercised. The temporary verification server was stopped after review.
+## Source map and optional visual checks
 
-Current bot-practice implementation and verification are documented in [PRACTICE.md](PRACTICE.md). Practice adds no dependencies and does not import the blockchain adapter. It shares card/table/results components with developer previews.
+- `src/game/practice/`: local rules authority, projections, bots and browser driver.
+- `src/game/adapters/`: live transport, permission/event reconstruction and action eligibility; preview snapshots remain separate.
+- `src/lib/web3/`: deployment policy, ethers wallet, contracts, token, FHE and SDK boundaries.
+- `src/components/`: shared table/cards/results, live/practice clients and cinematic scene.
+- `tests/`: Vitest/jsdom unit, state-projection, controller and regression tests.
+- `public/`: current card art, environment/material assets and WASM; source font notices remain beside fonts.
 
-Practice verification (2026-12-11): strict TypeScript and ESLint passed; all 117 tests passed, including 180 randomized bot-only matches and complete human-interface matches against 1, 2 and 3 bots. Practice-specific UI tests execute every power and snap outcome through the real engine, plus transfer countdown/resume and selection cancellation. Desktop Chrome gameplay and a 1366×768 responsive viewport were inspected; a clean incognito console showed only development information. Current mobile CSS has not yet received a complete uninterrupted browser review. See [PRACTICE.md](PRACTICE.md) for mode conventions and remaining limitations.
-
-Visual polish verification: TypeScript, ESLint, all 121 tests and the production build pass. The original engine, bot policies, Web3 boundary and existing tests are unchanged in this presentation pass. Four motion tests cover progressive enhancement, keyboard visibility, reduced-motion preferences and animation cleanup. Desktop and 390×844 mobile landing content and practice setup were inspected; this pass does not claim a new complete mobile match review. See [DESIGN.md](DESIGN.md) for assets, motion and performance decisions. No dependencies were added.
-
-## Cinematic landing — 2026-12-11
-
-The home route is now **The Emerald Chamber**, a persistent Three.js scene with a reversible seven-chapter camera journey. The tower, open window, library chamber, circular table and four card props share one coordinate system. Play still opens the unchanged local engine at `/play`; no on-chain functionality is implied. See [CINEMATIC.md](CINEMATIC.md) for the world/camera/material ledgers, generated asset prompts, QA evidence and limitations.
-
-Added pinned `three@0.187.0`, `@types/three@0.187.0` and QA-only `playwright@1.66.0`. Existing local fonts are retained. Reference extraction uses the existing Next/Sharp dependency. No source models or runtime collages are loaded.
-
-```sh
-node scripts/process-cinematic-references.mjs
-npm run build
-npm start -- --hostname 127.0.0.1 --port 3005
-# In another terminal, using the installed Google Chrome:
-CABO_QA_URL=http://127.0.0.1:3005 node scripts/qa-cinematic.mjs
-```
-
-Application checks pass: typecheck, zero-warning lint, all 124 tests and production build. Final rendered QA results are recorded in [CINEMATIC.md](CINEMATIC.md); this section does not replace the historical practice or visual-polish verification above. No commit, push, deployment or blockchain transaction.
-
-## Full-site quality refinement —2026-12-11
-
-The current [refinement report](REFINEMENT.md) supersedes earlier visual QA counts and limits. It records regenerated material/vegetation assets, continuous terrain, bound library props, curved glass, physical card clearance, restored loading frames and one shared design/card system across all routes. The gameplay engine and backend are preserved. Current checks: 126 tests, typecheck, zero-warning lint and production build. Production Chrome evidence includes four viewport sizes, 100 world positions, every application route, desktop/mobile complete local matches and tight-layout interaction checks. [Evidence index](references/refinement/INDEX.md).
+Retained visual tools are optional and use the pinned Playwright dependency, locally installed Chrome and a running app. From `frontend/`, set `CABO_QA_URL=http://localhost:3000` when running `scripts/qa-cinematic.mjs`, `qa-scroll-input.mjs` or `qa-final-art.mjs`; outputs go to ignored `references/`. `record-cinematic.mjs` also needs ffmpeg. `capture-cinematic-posters.mjs` writes shipped poster files and is not part of the normal build or cleanup verification. Checked-in optimized assets make a normal build independent of those tools or image-generation services.

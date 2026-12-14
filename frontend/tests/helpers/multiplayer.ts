@@ -14,7 +14,7 @@ export function gameFixture(count = 4, phase: Phase = "AWAITING_DRAW"): Confirme
     discardVersion: 1n, discardCardId: 38, currentPower: 0, durations: [...PRESET_CLOCKS[2]], caboCalled: false, caboCallerSeat: 0, finalTurnsRemaining: 0,
     seats: Array.from({ length: count }, (_, seat) => ({ seat, wallet: playerAddress(seat), ready: false,
       slots: Array.from({ length: 4 }, (_, slot) => ({ slot, handle: handle(seat * 4 + slot + 1), instanceId: BigInt(seat * 4 + slot + 1), occupied: true })) })),
-    liveContext: { viewer: playerAddress(0), authorizations: [], queenPairReady: false },
+    liveContext: { viewer: playerAddress(0), claimedSeats: [], authorizations: [], queenPairReady: false },
   };
 }
 export interface PreparedStep { method: string; next: ConfirmedGame; args?: readonly unknown[] }

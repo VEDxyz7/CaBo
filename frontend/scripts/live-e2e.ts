@@ -412,7 +412,7 @@ export async function runLiveE2E(deps: LiveE2EDeps): Promise<LiveE2EState> {
  * retained for the teammate's offline fixtures; it must not be run against this deployment. */
 export async function main() {
   if (!process.argv.includes("--read-only")) {
-    throw new Error("Live E2E transactions disabled: mandatory funding and payouts. Use --read-only with SEPOLIA_RPC_URL and LIVE_GAME_ID; no wallet keys are needed.");
+    throw new Error("This CLI supports public reads only. Use the wallet UI for the verified Sepolia mock-token demo. Use --read-only with SEPOLIA_RPC_URL and LIVE_GAME_ID; no wallet keys are needed.");
   }
   const rpcUrl = process.env.SEPOLIA_RPC_URL?.trim();
   const id = process.env.LIVE_GAME_ID?.trim();

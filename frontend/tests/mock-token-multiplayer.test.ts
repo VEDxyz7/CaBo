@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MultiplayerSession, type SessionDependencies } from "@/game/live/session";
 import { gameFixture, multiplayerFixture } from "./helpers/multiplayer";
-import { multiplayerChoices } from "@/game/adapters/multiplayer-actions";
+import { mockTokenSettlement, multiplayerChoices } from "@/game/adapters/multiplayer-actions";
 import type { TokenOperationOptions } from "@/lib/web3/token";
 import type { Phase } from "@/game/types";
 import { demoTokenConfiguration } from "@/lib/web3/multiplayer-policy";
@@ -26,6 +26,102 @@ function fixture(count = 4) {
   return { f, session, tokenOperations, game };
 }
 describe("Sepolia mock-cUSDT simulation through the real game adapter", () => {
+  it.each([2, 3, 4])("continues a funded %i-player match through final reveal and a confirmed mock payout", async count => {
+    const { f, session, game } = fixture(count);
+    await session.check(); await session.getDemoTokens(); await session.approveDemoOperator();
+    f.game = { ...game(), seats: [] };
+    f.steps.push({ method: "createGame", args: [[BigInt(count), 1000000n, 2n]], next: f.game });
+    expect(await session.create(count)).toBe(1n);
+    f.steps.push({ method: "joinGame", next: game("LOBBY", 1) }, { method: "confirmFunding", next: game() });
+    expect(await session.act("join")).toBe(true);
+    f.steps.push({ method: "startGame", next: game("DEALING") });
+    for (let seat = 0; seat < count; seat++) {
+      f.steps.push({ method: "dealBatch", next: game("PENDING_DISCLOSURE") }, { method: "resolveDisclosure", next: game(seat === count - 1 ? "STARTER_PENDING" : "DEALING") });
+    }
+    f.steps.push({ method: "resolveStarter", next: game("INITIAL_PEEK") });
+    expect(await session.act("start")).toBe(true);
+    f.steps.push({ method: "markReady", next: game("AWAITING_DRAW") });
+    expect(await session.act("ready")).toBe(true);
+    f.steps.push({ method: "drawCard", next: game("PENDING_DISCLOSURE") }, { method: "resolveDisclosure", next: game("AWAITING_DECISION") });
+    expect(await session.act("draw")).toBe(true);
+    f.steps.push({ method: "discardCard", next: game("PENDING_DISCLOSURE") }, { method: "resolveDisclosure", next: { ...game("NORMAL_SNAP"), deadline: 999n } });
+    expect(await session.act("discard")).toBe(true);
+    f.steps.push({ method: "resolveTimeout", next: game("CABO_DECISION") });
+    await session.automaticTimeout();
+    f.steps.push({ method: "callCabo", next: { ...game("AWAITING_DRAW"), activeSeat: 1, caboCalled: true, finalTurnsRemaining: count - 1 } });
+    expect(await session.act("cabo")).toBe(true);
+    expect(await session.act("draw")).toBe(false); // Another wallet's turn cannot be signed here.
+    // Literal confirmed snapshots represent peers' final turns; this fixture computes no rules/outcomes.
+    f.game = { ...game("FINAL_SNAP"), deadline: 999n, caboCalled: true };
+    await session.refresh(1n);
+    f.steps.push({ method: "resolveTimeout", next: game("FINAL_REVEAL") });
+    const chunks = Math.ceil(count * 4 / 8);
+    const finished = { ...game("FINISHED"), results: game().seats.map(seat => ({ seat: seat.seat, score: seat.seat === 0 ? -1 : 20, rank: seat.seat === 0 ? 1 : 2, winner: seat.seat === 0 })), demoPayouts: [{ seat: 0, amount: BigInt(count) * 1000000n }] };
+    for (let chunk = 0; chunk < chunks; chunk++) f.steps.push({ method: "resolveFinalRevealChunk", next: chunk === chunks - 1 ? finished : game("FINAL_REVEAL") });
+    expect(await session.act("timeout")).toBe(true);
+    expect(mockTokenSettlement(session.getSnapshot().game!, f.wallet.address)?.complete).toBe(false);
+    f.steps.push({ method: "claimPayout", next: { ...finished, liveContext: { ...finished.liveContext!, claimedSeats: [0] } } });
+    expect(await session.act("claim")).toBe(true);
+    expect(mockTokenSettlement(session.getSnapshot().game!, f.wallet.address)).toMatchObject({ complete: true, own: { amount: BigInt(count) * 1000000n, status: "claimed" } });
+    expect(f.transactions.filter(tx => tx.method === "resolveFinalRevealChunk")).toHaveLength(chunks);
+    expect(f.transactions.filter(tx => tx.method === "claimPayout")).toHaveLength(1);
+    expect(f.steps).toEqual([]); session.returnToLobby(); expect(session.getSnapshot().game).toBeNull(); session.dispose();
+  });
+  it("requires every shared winner's claim before declaring all mock payouts complete", () => {
+    const { f, session, game } = fixture(4);
+    const finished = { ...game("FINISHED"), results: [{ seat: 0, score: -1, rank: 1, winner: true }, { seat: 1, score: -1, rank: 1, winner: true }], demoPayouts: [{ seat: 0, amount: 2000000n }, { seat: 1, amount: 2000000n }] };
+    expect(mockTokenSettlement(finished, f.wallet.address)).toMatchObject({ complete: false, own: { status: "available" } });
+    finished.liveContext = { ...finished.liveContext!, claimedSeats: [0] };
+    expect(mockTokenSettlement(finished, f.wallet.address)).toMatchObject({ complete: false, own: { status: "claimed" } });
+    finished.liveContext.claimedSeats = [0, 1];
+    expect(mockTokenSettlement(finished, f.wallet.address)?.complete).toBe(true);
+    expect(mockTokenSettlement(finished, "0x" + "99".repeat(20))?.own).toBeUndefined();
+    finished.liveContext.claimedSeats = undefined;
+    expect(mockTokenSettlement(finished, f.wallet.address)?.own?.status).toBe("unknown");
+    expect(multiplayerChoices(finished, f.wallet.address)).toEqual([]); session.dispose();
+  });
+  it("keeps a rejected claim available and allows a deliberate retry", async () => {
+    const { f, session, game } = fixture(2);
+    f.game = { ...game("FINISHED"), results: [{ seat: 0, score: -1, rank: 1, winner: true }], demoPayouts: [{ seat: 0, amount: 2000000n }] }; await session.refresh(1n);
+    f.signer.sendTransaction.mockRejectedValueOnce(Object.assign(new Error("Declined"), { code: 4001 }));
+    expect(await session.act("claim")).toBe(false);
+    expect(mockTokenSettlement(session.getSnapshot().game!, f.wallet.address)?.own?.status).toBe("available");
+    f.steps.push({ method: "claimPayout", next: { ...f.game, liveContext: { ...f.game.liveContext!, claimedSeats: [0] } } });
+    expect(await session.act("claim")).toBe(true); expect(f.transactions).toHaveLength(1); session.dispose();
+  });
+  it("recovers an interrupted payout receipt after reconnect without sending a second claim", async () => {
+    const { f, session, tokenOperations, game } = fixture(2);
+    const finished = { ...game("FINISHED"), results: [{ seat: 0, score: -1, rank: 1, winner: true }], demoPayouts: [{ seat: 0, amount: 2000000n }] };
+    f.game = finished; await session.refresh(1n); await session.viewDemoBalance();
+    const hash = "0x" + "88".repeat(32);
+    f.signer.sendTransaction.mockResolvedValueOnce({ hash } as never);
+    f.provider.getTransactionReceipt.mockRejectedValueOnce(new Error("RPC receipt interrupted"));
+    expect(await session.act("claim")).toBe(false); expect(session.hasPendingTransaction()).toBe(true);
+    expect(mockTokenSettlement(session.getSnapshot().game!, f.wallet.address)?.complete).toBe(false);
+    session.dispose();
+    f.game = { ...finished, liveContext: { ...finished.liveContext!, claimedSeats: [0] } };
+    const restored = new MultiplayerSession(f.wallet, { verify: f.verify, read: f.read, fhe: f.fhe, context: async () => f.game.liveContext!, tokenOperations });
+    await restored.check(); await restored.viewDemoBalance();
+    expect(restored.hasPendingTransaction()).toBe(true); await restored.recoverTransaction();
+    expect(restored.hasPendingTransaction()).toBe(false); expect(restored.getSnapshot().demo?.balance).toBeUndefined();
+    expect(mockTokenSettlement(restored.getSnapshot().game!, f.wallet.address)?.complete).toBe(true);
+    expect(await restored.act("claim")).toBe(false);
+    expect(f.signer.sendTransaction).toHaveBeenCalledTimes(1); restored.dispose();
+  });
+  it("prevents overlapping claim requests while wallet confirmation is pending", async () => {
+    const { f, session, game } = fixture(2);
+    f.game = { ...game("FINISHED"), results: [{ seat: 0, score: -1, rank: 1, winner: true }] }; await session.refresh(1n);
+    let release!: () => void, started!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    const entered = new Promise<void>(resolve => { started = resolve; });
+    const send = f.signer.sendTransaction.getMockImplementation()!;
+    f.signer.sendTransaction.mockImplementationOnce(async tx => { started(); await pending; return send(tx); });
+    f.steps.push({ method: "claimPayout", next: { ...f.game, liveContext: { ...f.game.liveContext!, claimedSeats: [0] } } });
+    const first = session.act("claim"); await entered;
+    expect(await session.act("claim")).toBe(false); release(); expect(await first).toBe(true);
+    expect(f.signer.sendTransaction).toHaveBeenCalledTimes(1); session.dispose();
+  });
+
   it.each([2, 3, 4])("sets up free test tokens and joins/funds a %i-player lobby", async count => {
     const { f, session, tokenOperations, game } = fixture(count);
     await session.check();

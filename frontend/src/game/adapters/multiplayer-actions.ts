@@ -3,6 +3,18 @@ import type { Selection } from "@/game/types";
 export type MultiplayerAction = "funding" | "leave" | "claim" | "refund" | "join" | "start" | "deal" | "ready" | "draw" | "discard" | "replace" | "peek-own" | "peek-opponent" | "blind-swap" | "queen-peek" | "queen-swap" | "skip" | "snap" | "transfer" | "cabo" | "continue" | "resume" | "reveal" | "timeout";
 export interface MultiplayerChoice { id: MultiplayerAction; label: string; targets?: number }
 export function viewerSeat(game: ConfirmedGame, wallet: string) { return game.seats.find(seat => seat.wallet.toLowerCase() === wallet.toLowerCase()); }
+/** Finalization allocates mock tokens; only mined PayoutClaimed events establish payment. */
+export function mockTokenSettlement(game: ConfirmedGame, wallet: string) {
+  if (game.phase !== "FINISHED" || !game.results || (game.stake ?? 0n) <= 0n) return null;
+  const ownSeat = viewerSeat(game, wallet)?.seat;
+  const claims = game.liveContext?.claimedSeats;
+  const payouts = game.results.filter(result => result.winner).map(result => ({
+    seat: result.seat,
+    amount: game.demoPayouts?.find(payout => payout.seat === result.seat)?.amount,
+    status: claims === undefined ? "unknown" as const : claims.includes(result.seat) ? "claimed" as const : "available" as const,
+  }));
+  return { payouts, own: payouts.find(payout => payout.seat === ownSeat), complete: payouts.length > 0 && payouts.every(payout => payout.status === "claimed") };
+}
 export function timeoutEligible(game: ConfirmedGame): boolean {
   const now = BigInt(game.blockTimestamp);
   return (["INITIAL_PEEK", "AWAITING_DRAW", "AWAITING_DECISION", "CARD_POWER", "NORMAL_SNAP", "AWAITING_SNAP_TRANSFER", "CABO_DECISION", "FINAL_SNAP"].includes(game.phase) && game.deadline > 0n && now >= game.deadline)
@@ -11,7 +23,7 @@ export function timeoutEligible(game: ConfirmedGame): boolean {
 /** Presentation eligibility only. A fresh read and the contract still authorize every submission. */
 export function multiplayerChoices(game: ConfirmedGame, wallet: string): MultiplayerChoice[] {
   const player = viewerSeat(game, wallet), ownTurn = player?.seat === game.activeSeat;
-  if (game.phase === "FINISHED") return player && game.results?.some(result => result.seat === player.seat && result.winner) && !game.liveContext?.claimedSeats?.includes(player.seat) && (game.stake ?? 0n) > 0n ? [{ id: "claim", label: "Claim demo tokens" }] : [];
+  if (game.phase === "FINISHED") return mockTokenSettlement(game, wallet)?.own?.status === "available" ? [{ id: "claim", label: "Claim demo tokens" }] : [];
   if (game.phase === "ABANDONED") return player && [1, 2, 3].includes(player.fundingStatus ?? 0) ? [{ id: "refund", label: "Return funded demo tokens" }] : [];
   if (timeoutEligible(game)) return [{ id: "timeout", label: "Resolve expired phase" }];
   if (game.pendingResolution) return [{ id: "resume", label: "Resume FHE resolution" }];

@@ -1,104 +1,45 @@
-# CABO
+# CABO contracts
 
-A confidential multiplayer memory and strategy card game for the **Zama Developer Program Mainnet Season 5 — Confidential Gaming**.
+The authoritative Solidity/FHE game runs on Ethereum Sepolia. The application frontend is in [`../frontend`](../frontend); this directory contains contracts, test harnesses, exported SDK/ABIs, Hardhat tooling and verified deployment configuration. There is no backend HTTP service or database.
 
-**Status: G2–G4 contract slices and the W1 wallet/token helper slice have local implementations and tests; G5 wallet end-to-end is not implemented.** The Solidity contracts include paid lobby funding/refunds, proof-gated dealing and draws, starter selection, initial peek, discard/replace, all six power values, bounded proof recovery, versioned snaps, hidden hole-first penalties, delayed opponent-card transfers, clocks/timeouts, CABO/final turns, final snap, chunked public reveal, signed scoring/ranks and escrow payout/refund claims. New W1 helpers live only in `frontend/src/lib/web3/`; there is no frontend app or wallet UI. The implementation is unaudited; local FHE mocks do not establish live confidentiality. Live paid-game, public-decrypt, HCU and latency checks remain pending. The fresh read-only Sepolia output in the latest handover covers wrapper `0x4E7B06D78965594eB5EF5414c357ca21E1554491` and underlying `0xa7dA08FafDC9097Cc0E7D4f113A61e31d7e8e9b0`, not the separate user-supplied `0x7c5…` / `0x9b5…` candidate pair.
-
-Latest local checks: `npx hardhat compile --force` compiled 29 Solidity files; `npm test` passed 33 tests; `npx tsc --noEmit` passed; `npm run export:abi` generated the local ABI with game status `not-deployed` and token status `not-configured`. The linked-library dry run used only Hardhat chain 31337; `CaboGame` runtime is 22,775 bytes (1,801 bytes below the 24,576-byte EVM limit), with a local deployment gas estimate of 6,133,908. These local checks are not Sepolia deployment or confidentiality evidence.
-
-## Game engine and parallel development
-
-The Solidity contracts, using Zama FHE, are the **sole authoritative game engine**, from local contract development through Sepolia deployment. Develop that engine directly in Solidity; no complete off-chain TypeScript engine will be built or later rewritten.
-
-TypeScript is for frontend components, shared data models, UI state, contract interactions, mock game states/adapters and tests. Frontend development may use prepared scenarios to render private/public views and pending/error states while contract features are built in parallel. Mocks do not implement a second rules engine, provide real confidentiality or decide live game outcomes.
-
-Both developers must agree on interfaces, phases, events and data models before extensive implementation. Integrate individual contract features as they become available, rather than waiting for a finished frontend or complete contract. The [decision blocker matrix](DECISIONS.md#implementation-blocker-matrix) identifies which affected features need clarification; independent approved work need not wait for every question.
-
-## The game and the problem
-
-Players begin with four face-down cards in a 2×2 grid and privately view only their bottom two. On each turn they draw, discard or replace a card, and may use a discarded drawn card's power. Players can snap matching ranks to reduce their hands and call CABO to trigger the final round. The lowest final total wins; an empty hand scores zero and negative totals are valid.
-
-A transparent blockchain would expose unseen cards and undermine memory, private peeks and blind swaps. CABO uses Zama Fully Homomorphic Encryption (FHE) to keep card identities encrypted while the contract performs authorized game operations. Players receive selective viewing permissions rather than access to their entire hand. Ownership determines scoring, not permission to decrypt. Previously learned information cannot be erased.
-
-## MVP scope
-
-- MVP supports 2–4 players, four starting cards and minimum hand size zero. There is no hand-size cap and no penalty may be dropped; measure growth/reveal costs at 16/32/64 slots.
-- Infinite random deck: each opening/drawn/penalty identity independently has probability 1/52; unlimited duplicates. Starter is uniform via verifiable on-chain randomness, never creator-selected.
-- Stable slots, no compaction/reordering. Penalties fill the lowest-index holes first and append only required slots, per the finalized F01 policy.
-- Simultaneous 15-second bottom-two initial peek; all Ready or expiry begins normal play. UI hiding does not revoke permissions or erase knowledge.
-- Sequential accepted-order snaps, monotonic discard versions and no-penalty invalid/stale rejection. Correct opponent snaps enter `AWAITING_SNAP_TRANSFER`: select an own occupied source afterward, with ten seconds or a random timeout transfer, no new viewing permission and saved snap time resumed.
-- Standard/relaxed timing presets: 15/40/15/5/10/60 or 30/60/25/10/15/60 seconds for initial peek, action/power, normal snaps, CABO/continue, transfer selection and final snaps. Private viewing grace is at most 10 seconds; public-proof pause recovery is 120 seconds.
-- Verified final reveal, signed scores and competition ties (1, 1, 3, 4), with shared winners and no caller advantage. Retry unresolved reveals without overwriting verified results or finalizing twice.
-- **Paid-game economy:** creator-set fixed stake; every player contributes the same stake; the pot is the player count times the stake; equal rank-1 winners split the pot, with remainder units going to the lowest seat index among winners.
-- Final target: Ethereum Sepolia, with the contract as the authoritative source of game state and a Vercel-hosted frontend.
-
-## Approved paid-game economy
-
-Workflow-v3 supersedes the earlier free-to-play documents. Each game has a creator-selected fixed stake within constructor-defined bounds. Players approve the game as an ERC-7984 operator for a short window; the escrow module pulls exactly the configured stake and confirms funding only after a proof verifies the encrypted equality flag. The transfer amount and token balances remain confidential. After verified final scoring, all competition-rank-1 winners share the public pot equally, with remainder base units assigned one each by ascending winning seat. Lobby leave and inactivity abandonment refund each player's stored transferred amount once. Game legality and scoring do not depend on wallet balances.
-
-Use Ethereum Sepolia, the verified cUSDTMock wrapper and Sepolia ETH for gas only. Do not use mainnet tokens or real funds. The initial malformed Workflow.pdf address strings were superseded by the user-provided addresses and those addresses passed read-only on-chain checks. The Sepolia money loop remains pending.
-
-## Planned technology stack
-
-| Area | Planned tools |
-| --- | --- |
-| Frontend | Next.js, React, TypeScript, Tailwind CSS |
-| Contracts and FHE | Solidity, Hardhat, Zama FHEVM, Zama Relayer SDK |
-| Paid-game economy | Immutable Sepolia ERC-7984 cUSDTMock escrow, exact refunds and rank-1 payouts |
-| Wallet and contract integration | Wagmi, Viem, RainbowKit, MetaMask-compatible testnet wallets |
-| Network and delivery | Ethereum Sepolia, Git/GitHub, Vercel |
-
-Frontend implementation remains Developer A's separate workspace and is not present in this checkout. Blockchain/FHE APIs must match the installed Zama types and current official documentation. A backend/database is not included.
-
-## Frontend status
-
-No frontend application or wallet UI is included in this checkout. The approved integration directory contains W1 wallet selection/connection re-exports, Sepolia enforcement, configured token/registry preflight, mock mint/approve/wrap helpers and short-lived game-operator approval. No wallet connection or token transaction was performed. Historical frontend initialization results are not evidence of current gameplay, live FHE or escrow behavior.
-
-## Run backend checks
+## Local checks
 
 ```sh
+cd backend
+npm ci
 npm run compile
 npm test
 npx tsc --noEmit
-npm run export:abi
 ```
 
-`export:abi` writes compiled ABIs and a Sepolia chain config with no fabricated addresses. Never run deployment scripts without separate authorization and user-provided, funded Sepolia credentials in an ignored `.env`.
+Use the repository’s Node 24.x/npm 11 toolchain. The default Hardhat network is local, chain 31337, with the FHEVM mock. Local tests require no Sepolia account or wallet secret. Generated bindings, cache and artifacts are ignored; compilation regenerates them. All 41 backend tests pass. Local mocks verify contract behavior rather than production cryptography.
 
-## Current workspace structure
+## Contract structure
 
-```text
-Zama/
-├── AGENTS.md, README.md, GAME_RULES.md, DECISIONS.md
-├── ARCHITECTURE.md, CONTRACT_INTERFACE.md, SECURITY.md, IMPLEMENTATION_PLAN.md
-├── INTEGRATION_NOTES.md
-├── contracts/
-│   ├── CaboGame.sol, Escrow.sol
-│   ├── test/                 # Test-only ERC-7984 token
-│   ├── libs/
-│   └── sdk/                 # Wallet helpers and exported ABIs/config
-├── frontend/src/lib/web3/    # Approved W1 wallet and token integration helpers only
-├── scripts/                 # Deployment, token verification, ABI export
-├── test/
-├── types/                   # Generated Hardhat/TypeChain declarations
-├── hardhat.config.ts
-└── package.json
-```
+| Source | Responsibility |
+| --- | --- |
+| `contracts/CaboGame.sol` | External interface, phase/actor validation and linked-engine coordination |
+| `contracts/Escrow.sol` | Immutable ERC-7984 token, exact-funding proof, refunds and mock payouts |
+| `contracts/libs/CardSampler.sol` | Bounded encrypted candidates and validity-checked rejection sampling |
+| `G2Engine`, `G3Engine`, `G4Engine` | Deal/draw/disclosure, turn/snap clocks and final rounds/reveals/results |
+| `PowerEngine`, `SnapEngine`, `GameTypes`, `PayoutLib` | Powers, comparisons/transfers and shared types/utilities |
+| `contracts/test/` | Test-only tokens and controlled sampling harnesses |
+| `contracts/sdk/` | Backend SDK exports, legacy chain helper and ABI exports used by integration checks |
 
-## Wallet and contract integration
+The live frontend reads addresses from [`deployments/sepolia.json`](deployments/sepolia.json), not the legacy SDK’s optional environment defaults. ABI files remain versioned in both SDK and frontend for independent consumers and synchronization tests. They are necessary exports, not disposable duplicate implementations.
 
-The W1 wallet helpers list EIP-6963 injected wallets and connect only after explicit selection, enforce Sepolia, and expose preflight checks for configured wrapper/underlying/registry addresses. Test-token mint/wrap calls require a verified 1:1 wrapper rate and matching decimals; game operator approval is separate, capped at one hour, and requires deployed code. No address is hard-coded. The local game ABI is undeployed, and G5 wallet-to-game integration remains pending.
+The compiler is Solidity 0.8.27, Cancun EVM, via IR with optimizer runs 1. Keep these settings, linked library addresses, exported ABIs and both dependency lockfiles for reproducibility. The recorded generated `fhevmTemp` configuration is retained; it is not another authored game implementation.
 
-## Working together
+## Integration
 
-Developer A owns game rules, frontend/UI/UX, mocks, gameplay testing/demo and mock-token frontend components. Developer B owns authoritative Solidity logic, FHE/randomness/permissions, security, wallet/SDK integration, deployment and confidential token integration. Both agree on interfaces/phases/events/models/encrypted types/decryption flows before extensive dependent work, then integrate features progressively. Read [AGENTS.md](AGENTS.md) first; do not modify the other workspace without approval.
+The client connects an ethers signer, verifies the configured Sepolia wrapper/underlying/registry, obtains freely issued mock tokens and grants short-lived game operator permission. `joinGame` pulls the configured amount; proof of the encrypted equality flag must confirm funding before the creator starts.
 
-Start with [game rules](GAME_RULES.md) and [decisions](DECISIONS.md), then review the [architecture](ARCHITECTURE.md), [draft interface](CONTRACT_INTERFACE.md), [security requirements](SECURITY.md) and [implementation plan](IMPLEMENTATION_PLAN.md). Open questions are not implementation defaults.
+Each deal/draw batch may queue encrypted validity proofs and resampling. Clients read the pending request, obtain public decryption and submit verified proof material. Peeks grant viewer-specific ACLs; blind transfers do not. Final reveal freezes the remaining instances and verifies chunks of up to eight before computing scores/ranks/allocations. Winners explicitly call `claimPayout`; finalization alone is not payment.
 
-## Official resources
+Use the exact [frontend adapter interface and gas limits](../frontend/LIVE_INTEGRATION.md). The actual ABI/source overrides old conceptual method proposals. [Game rules](GAME_RULES.md), [security boundaries](SECURITY.md) and [operations/reproducibility](OPERATIONS.md) contain the maintained technical reference. `Workflow.pdf` preserves the original requirements source; current implemented interfaces and verified configuration take precedence over its historical address/status examples.
 
-- [Official Season 5 Confidential Gaming challenge](https://www.zama.org/post/zama-developer-program-mainnet-season-5-confidential-gaming)
-- [Zama Protocol documentation](https://docs.zama.org/protocol)
-- [ERC-7984 confidential fungible token specification](https://eips.ethereum.org/EIPS/eip-7984)
+## Deployment and evidence
 
-The challenge page confirms a game on Zama deployed to Sepolia, a smart contract and frontend, documentation and submission materials. Workflow-v3 separately requires in-game cUSDTMock stakes, escrow, refunds and payouts on Sepolia; event rewards and game stakes are distinct. See the implementation plan for the submission checklist and recheck official resources before submission.
+The game and linked-library addresses, deployment block/transaction and stake bounds are in [`deployments/sepolia.json`](deployments/sepolia.json). The constructor requires positive minimum stake: this deployment cannot run zero-funded seats. The UI uses 1 valueless mock cUSDT per seat, Demo preset 2, with Sepolia test ETH for gas.
+
+An existing two-player round and successful 2-mock-cUSDT claim were verified through public chain reads and the connected frontend on 2026-12-15. New frontend-driven 3/4-player signed rounds, independent confidential balance conservation and comprehensive HCU/latency measurements remain to be demonstrated. Backend contract security findings remain unresolved; no audit or mainnet readiness is claimed.

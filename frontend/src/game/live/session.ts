@@ -306,7 +306,7 @@ export class MultiplayerSession {
         try { if (log.address.toLowerCase() !== this.address.toLowerCase()) continue; const parsed = gameInterface.parseLog({ topics: [...log.topics], data: log.data }); if (parsed?.name === "GameCreated" && String(parsed.args.creator).toLowerCase() === this.wallet.address.toLowerCase()) gameId = BigInt(parsed.args.gameId); } catch { /* Ignore unrelated logs. */ }
       }
       if (gameId !== null) await this.refresh(gameId);
-      this.patch({ stage: receipt.status === 1 ? "done" : "failed", error: receipt.status === 1 ? "" : "Submitted transaction reverted. State has been synchronized." });
+      this.patch({ demo: this.state.demo ? { ...this.state.demo, balance: undefined, step: undefined } : undefined, stage: receipt.status === 1 ? "done" : "failed", error: receipt.status === 1 ? "" : "Submitted transaction reverted. State has been synchronized." });
     } catch { this.patch({ stage: "failed", error: "Transaction confirmation is still unknown. Check the submitted hash and recover again; no replacement was sent." }); }
     finally { this.patch({ busy: false }); }
   }
