@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { multiplayerFixture, gameFixture } from "./helpers/multiplayer";
 vi.mock("@/components/layout/wallet-control", () => ({ WalletControl: () => <button>Wallet connection</button>, shortAddress: (value: string) => value.slice(0, 6) }));
@@ -54,6 +54,32 @@ describe("multiplayer screens with prepared RPC receipts", () => {
     fireEvent.click(screen.getByRole("button", { name: "Claim demo tokens" })); await confirm();
     expect(screen.queryByRole("button", { name: "Claim demo tokens" })).not.toBeInTheDocument();
     expect(f.transactions.map(tx => tx.method)).toEqual(["claimPayout"]); f.session.dispose();
+  });
+  it("shows each shared winner's payout separately and waits for all claims", async () => {
+    const { f } = mockTokenScreen("FINISHED");
+    f.game.results = [{ seat: 0, score: -1, rank: 1, winner: true }, { seat: 1, score: -1, rank: 1, winner: true }];
+    f.game.demoPayouts = [{ seat: 0, amount: 1000000n }, { seat: 1, amount: 1000000n }];
+    await renderGame(f);
+    const payouts = screen.getByRole("region", { name: "Mock-token payouts" });
+    expect(within(payouts).getAllByText("1.0 mock cUSDT · Available · claim required")).toHaveLength(2);
+    expect(screen.getByRole("heading", { name: "Game finished · mock-token claims pending" })).toBeVisible();
+    f.steps.push({ method: "claimPayout", next: { ...f.game, liveContext: { ...f.game.liveContext!, claimedSeats: [0] } } });
+    fireEvent.click(screen.getByRole("button", { name: "Claim demo tokens" })); await confirm();
+    expect(screen.getByRole("heading", { name: "Game finished · mock-token claims pending" })).toBeVisible();
+    expect(screen.getByText(/Your mock-cUSDT payout is confirmed/)).toBeVisible();
+    f.game = { ...f.game, liveContext: { ...f.game.liveContext!, claimedSeats: [0, 1] } };
+    await act(async () => { await f.session.refresh(1n); });
+    expect(screen.getByRole("heading", { name: "Mock-token payouts complete" })).toBeVisible(); f.session.dispose();
+  });
+  it("never attributes an occupied seat's paid allocation to a spectator", async () => {
+    const { f } = mockTokenScreen("FINISHED");
+    f.game.seats[0].wallet = "0x" + "99".repeat(20);
+    f.game.results = [{ seat: 0, score: -1, rank: 1, winner: true }, { seat: 1, score: 20, rank: 2, winner: false }];
+    f.game.demoPayouts = [{ seat: 0, amount: 2000000n }];
+    f.game.liveContext!.claimedSeats = [0]; await renderGame(f);
+    expect(screen.getByRole("heading", { name: "Mock-token payouts complete" })).toBeVisible();
+    expect(screen.queryByText(/Your mock-cUSDT payout is confirmed/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Claim demo tokens" })).not.toBeInTheDocument(); f.session.dispose();
   });
   it.each([2, 3, 4])("renders %i occupied seats and executes a draw through wallet confirmation and FHE resolution", async count => {
     const f = multiplayerFixture(count); await renderGame(f);

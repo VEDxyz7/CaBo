@@ -1,10 +1,10 @@
-# CABO Live Frontend Integration Guide
+# CABO live adapter reference
 
-> **Interactive follow-up:** [MULTIPLAYER.md](MULTIPLAYER.md) is the current application-scope guide. Gameplay and valueless mock-token setup/funding/claims now use the existing adapters behind verified Sepolia deployment checks. The configured contract passes those checks. The sections below retain the original backend interface and historical integration notes. `resumePending` is an adapter helper using the existing proof methods; no ABI method was added.
+The existing gameplay and mock-token adapters connect the shared frontend to the verified Sepolia deployment. This guide specifies actual interfaces, transaction ordering, progress and gas limits. The [frontend README](README.md) covers setup, recovery and manual multiplayer testing.
 
-> **Latest application scope — 2026-12-14:** The user authorized gameplay using freely issued, valueless mock cUSDT and Sepolia test ETH for gas. The application now connects the required funding proofs, one-hour operator approval, gameplay, resolution and final mock-token claims. No real-money or mainnet flow is included. Backend/Solidity and ABI files are unchanged. The earlier non-wagering-only integration report is historical.
+Use only freely issued mock cUSDT and Sepolia test ETH for gas. Backend/Solidity and ABI files remain the live authority; practice outcomes never authorize blockchain actions.
 
-For Developer A. All adapters are UI-agnostic and live in:
+The adapters are UI-independent:
 - [src/lib/web3/token.ts](src/lib/web3/token.ts)
 - [src/lib/web3/zama.ts](src/lib/web3/zama.ts)
 - [src/game/adapters/live.ts](src/game/adapters/live.ts)
@@ -16,7 +16,7 @@ Addresses are never hardcoded in components/adapters. `readLiveConfig` imports `
 
 ## 1. Deployed Sepolia Configuration & Presets
 
-- **Game and token addresses:** read `gameAddress` and `tokenAddress` from [the deployment JSON](../backend/deployments/sepolia.json), chainId `11155111`. No underlying/registry addresses are present there; do not infer or hardcode them. Their token setup is not connected to the application.
+- **Game and token addresses:** read `gameAddress` and `tokenAddress` from [the deployment JSON](../backend/deployments/sepolia.json), chainId `11155111`. The verified underlying/registry identities and dependency runtime hashes are in `src/lib/web3/multiplayer-policy.json`; do not infer or hardcode them in components/adapters. Token setup is connected to the verified demo.
 - **Recommended live preset:** `preset = 2` ("Demo": peek `30 s`, action+power `90 s`, normal snap `45 s`, CABO decision `30 s`, snap transfer `30 s`, final snap `90 s`).
 
 ---
@@ -68,7 +68,7 @@ Wallet `eth_estimateGas` values are too low for FHEVM calls. `computeLiveGasLimi
 | `snap` | 2,500,000 | 5–26 s |
 | `blindSwap` / `queenSwap` / `transferSnappedCard` | 1,000,000 | 5–26 s |
 | `resolveTimeout` (standard) / `resolveStarter` / `recoverPendingOperation` | 1,500,000 | 5–26 s |
-| `resolveTimeout` (finalSnap) | 5,700,000 | 5–26 s |
+| `resolveTimeout` (finalSnap) | 9,000,000 | 5–26 s |
 | `leaveLobby` / `claimRefund` | 1,650,000 | 5–26 s |
 | `claimPayout` | 2,000,000 | 5–26 s |
 | `resolveFinalRevealChunk` | 2,000,000 | 4–8 s decrypt + 5–26 s tx |
@@ -80,7 +80,7 @@ Wallet `eth_estimateGas` values are too low for FHEVM calls. `computeLiveGasLimi
 
 `AutoResolveProgress.stage` emits:
 - `"sent"` — action runner entered; this precedes the wallet request, not proof of submission
-- `"confirming"` — incoming implementation emits this after `runAction` returns (`txHash` available). Because its transaction helper already waits for a receipt, this callback is late; future write UI must use actual `onTransactionState` wallet/submitted/confirmed events to render the receipt wait.
+- `"confirming"` — incoming implementation emits this after `runAction` returns (`txHash` available). Because its transaction helper already waits for a receipt, this callback is late; the current session uses actual `onTransactionState` wallet/submitted/confirmed events to render the receipt wait.
 - `"decrypting"` — calling Zama relayer `publicDecrypt` for pending handles (`pendingKind`, `attempt`)
 - `"resolving"` — submitting `resolveDisclosure` or `resolveStarter` proof transaction
 - `"done"` — contract exited pending disclosure/starter phases
@@ -117,7 +117,7 @@ Decode revert data with `gameInterface.parseError(data)` (`src/lib/web3/contract
 2. Non-economic optional live fields include `preset`, `maxPlayers`, creator, block number/timestamp, deadlines, pending resolution, transaction progress and spectator status. Existing `PlayerView.wallet` and stable seat/slot identities are reused. Stake, pot and funding metadata are not exposed to the shared UI.
 3. `ResultView` retains signed score, rank and winner. The reader maps finalized on-chain results by seat; mock-token allocation metadata stays separate from score/rank results.
 4. `PRESET_CLOCKS` records the documented presets, but live countdown duration comes from `getDurations`; its remaining time comes from the mined block timestamp and absolute deadline. Practice and preview retain their existing clocks.
-5. `PreviewAction.next` remains required for storyboards. Read-only live projections return an empty actions array. A future gameplay action union must be designed only when a supported free-to-play deployment exists; no fake storyboard destination is used for live operations.
+5. `PreviewAction.next` remains required for storyboards. Read-only live projections return an empty actions array. Interactive commands use `MultiplayerAction` and current phase/actor checks in `multiplayer-actions.ts`; no fake storyboard destination is used for live operations.
 
 ---
 
@@ -151,7 +151,11 @@ The incoming full-flow driver includes token funding and payout claims. It is re
 The supported smoke test is public and read-only:
 
 ```sh
-SEPOLIA_RPC_URL=https://ethereum-sepolia-rpc.publicnode.com LIVE_GAME_ID=1 npm run live:e2e -- --read-only
+SEPOLIA_RPC_URL=https://sepolia.drpc.org LIVE_GAME_ID=1 npm run live:e2e -- --read-only
 ```
 
 No wallet keys, signatures, token approvals or transactions are used. The CLI reads all addresses from the deployment configuration. Progress callbacks and explicit gas limits are wired to the verified mock-token demo controls. The CLI remains read-only; manual signed testing uses the wallet UI.
+
+## 10. Payout confirmation and RPC compatibility
+
+Final reveal completion allocates mock tokens; it does not automatically transfer them. Each winning wallet explicitly calls `claimPayout` and pays Sepolia test ETH gas. The UI uses mined, game-scoped `PayoutClaimed` events to show individual/all-winner completion and blocks repeat claims. It shows contract-provided amounts separately from shared score/rank results. The event scanner adapts to RPC range limits without omitting history; unavailable/pruned history fails closed. See [the 2026-12-15 evidence and verification limits](README.md#verification-and-build).

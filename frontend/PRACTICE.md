@@ -1,17 +1,17 @@
 # Playable CABO practice
 
-The user explicitly authorized this complete local TypeScript engine on 2026-12-11. It is separate from the Solidity/FHE authority for future on-chain games. No contract, wallet, RPC, token, wager, stake or payout is involved in practice.
+This complete local TypeScript engine is separate from the Solidity/FHE authority for live games. No contract, wallet, RPC, token, wager, stake or payout is involved in practice.
 
 ## Play
 
 ```sh
-cd /Users/vedparikh/Desktop/CaBo/frontend
+cd frontend
 npm run dev -- --hostname 127.0.0.1
 ```
 
 Open **http://127.0.0.1:3000/play**. Choose one, two or three bots, Easy/Medium/Hard, and casual/standard clocks. Press Start game. Remember your bottom two cards and press Ready. All opponents act automatically. Each match has fresh random identities and a random starter. At results, choose Rematch for a fresh deal or Choose another table. Restart and Exit during a match require confirmation.
 
-The landing page and primary navigation lead to practice. `/preview` is a separate developer storyboard; `/lobby` retains the historical developer lobby. Neither is required to play.
+The landing page and primary navigation lead to practice. `/preview` is a separate developer storyboard; `/lobby` opens live multiplayer for connected Sepolia wallets and a prepared preview otherwise. Neither is required to play.
 
 ## Rules implemented
 
@@ -25,7 +25,7 @@ The landing page and primary navigation lead to practice. `/preview` is a separa
 
 ## Practice-only conventions
 
-The original decision register still leaves some contract mechanisms open. These choices apply only to local practice, not Solidity or future ABI approval:
+These choices apply only to local practice; see [deployed game rules](../backend/GAME_RULES.md) for the contract lifecycle:
 
 - Multiple penalty holes fill in ascending slot order.
 - A no-draw timeout skips directly to the next turn, or final snaps if it was the last final turn. An undecided draw auto-discards without using its power; unused powers expire. CABO-decision timeout continues without automatically calling CABO. Final turns retain the continue-only decision stage.
@@ -59,7 +59,7 @@ src/components/game/practice-client.tsx
 src/app/play/page.tsx
 ```
 
-Shared `PlayingCard`, `GameTable`, `Results`, icons and dialogs serve both practice and developer preview. `src/lib/web3/` has no practice-engine import and cannot consume local outcomes. Live H1–H4 blockers remain visible at `/live`. No new dependencies were added for practice.
+Shared `PlayingCard`, `GameTable`, `Results`, icons and dialogs serve both practice and developer preview. `src/lib/web3/` has no practice-engine import and cannot consume local outcomes. Live transport reads contract state and cannot consume local results. See the [live setup and limitations](README.md).
 
 ## Verification and limits
 
@@ -67,4 +67,4 @@ Automated tests exercise every power, all four snap outcomes, both snap-window t
 
 Practice data is ephemeral and browser-local. Refresh/navigation closes the match. There is no multiplayer, save/resume or cheat resistance: a user inspecting JavaScript can discover local authority state. Once loaded, gameplay does not require a network service, but the site is not packaged as an installable offline PWA. Sound is off by default and adjustable after a user gesture. Very large hands need scrolling within their hand zone; history/results may require page scrolling. Bot strength has not been calibrated against human players.
 
-Verification on 2026-12-11: TypeScript and ESLint passed, and all **117 tests** passed. The full-match interface tests run in jsdom with virtual time; native Chrome review additionally exercised real draws and private power peeks, bot progression and final reveal. Desktop and 1366×768 laptop layouts were inspected. A clean incognito console showed only React development/HMR information. Mobile layout is implemented; an uninterrupted manual mobile pass remains outstanding.
+Current verification is recorded in the [project README](../README.md#tests-and-production-build). Full-match interface tests use jsdom and virtual time; they do not replace native-browser or live-FHE acceptance.

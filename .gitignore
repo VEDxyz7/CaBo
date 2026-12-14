@@ -65,3 +65,18 @@ seed-phrase.txt
 
 # Sepolia run state
 *-state*.json
+
+# Local agent instructions, prompts and design-review outputs
+AGENTS.md
+**/AGENTS.md
+/code.md
+/prompt.md
+/skill.md
+/PHOTO-*.jpg
+frontend/.taste-skill/
+frontend/references/
+frontend/public/cinematic/generated/
+
+# Local tooling/run journals; retain reviewed deployment JSON and ABI exports
+backend/types/
+backend/fhevmTemp/

@@ -7,19 +7,48 @@ import { gameInterface, type ConfirmedGame, type Handle } from "@/lib/web3/contr
 export function createLiveContextReader(provider: Provider, address: string) {
   let gameKey = "", scanned = SEPOLIA_DEPLOYMENT.gameBlock - 1;
   let logs: Log[] = [];
+  let range = 2000, generation = 0;
   return async (game: ConfirmedGame, viewer: string): Promise<NonNullable<ConfirmedGame["liveContext"]>> => {
+    // Lobby funding comes from getters; private grants/claims do not exist before start.
+    if (game.phase === "LOBBY") return contextFromLogs([], viewer, game);
     if (gameKey !== game.gameId.toString() || game.blockNumber < scanned) {
       gameKey = game.gameId.toString(); scanned = SEPOLIA_DEPLOYMENT.gameBlock - 1; logs = [];
+      generation++;
     }
+    const currentGeneration = generation;
     // Keep the last two blocks replaceable so recent reorgs do not duplicate event context.
     const from = Math.max(SEPOLIA_DEPLOYMENT.gameBlock, scanned - 1);
     const next = logs.filter(log => log.blockNumber < from);
-    for (let start = from; start <= game.blockNumber; start += 2000) {
-      next.push(...await provider.getLogs({ address, topics: [null, zeroPadValue(toBeHex(game.gameId), 32)], fromBlock: start, toBlock: Math.min(game.blockNumber, start + 1999) }));
+    for (let start = from; start <= game.blockNumber;) {
+      const size = Math.min(range, game.blockNumber - start + 1);
+      try {
+        next.push(...await provider.getLogs({ address, topics: [null, zeroPadValue(toBeHex(game.gameId), 32)], fromBlock: start, toBlock: start + size - 1 }));
+        start += size;
+      } catch (error) {
+        const smaller = smallerLogRange(error, size);
+        if (smaller === null) throw error;
+        range = Math.min(range, smaller);
+      }
     }
-    logs = next.sort((a, b) => a.blockNumber - b.blockNumber || a.index - b.index); scanned = game.blockNumber;
-    return contextFromLogs(logs, viewer, game);
+    next.sort((a, b) => a.blockNumber - b.blockNumber || a.index - b.index);
+    // Concurrent polling/actions must not replace another game's cache or rewind it.
+    if (generation === currentGeneration && game.blockNumber >= scanned) { logs = next; scanned = game.blockNumber; }
+    return contextFromLogs(next, viewer, game);
   };
+}
+function smallerLogRange(error: unknown, size: number): number | null {
+  if (size <= 1) return null;
+  const messages = (value: unknown, depth = 0): string => {
+    if (typeof value === "string") return value;
+    if (!value || typeof value !== "object" || depth > 4) return "";
+    const row = value as Record<string, unknown>;
+    return ["message", "shortMessage", "responseBody", "body", "info", "error"].map(key => messages(row[key], depth + 1)).join(" ");
+  };
+  const message = messages(error);
+  if (!/ranges? over [\d,]+ blocks|block range.*(?:limit|exceed|large|support)|limited to [\d,]+ blocks|too many (?:results|logs)|query returned more than|response size exceeded/i.test(message)) return null;
+  const limit = /(?:ranges? over|limited to) ([\d,]+) blocks/i.exec(message);
+  const advertised = limit ? Number(limit[1].replaceAll(",", "")) : 0;
+  return advertised > 0 && advertised < size ? advertised : Math.max(1, Math.floor(size / 2));
 }
 export function contextFromLogs(logs: readonly Pick<Log, "topics" | "data" | "transactionHash">[], viewer: string, game?: ConfirmedGame): NonNullable<ConfirmedGame["liveContext"]> {
   const claimedSeats = new Set<number>();
@@ -34,6 +63,7 @@ export function contextFromLogs(logs: readonly Pick<Log, "topics" | "data" | "tr
     let event;
     try { event = gameInterface.parseLog({ topics: [...log.topics], data: log.data }); } catch { continue; }
     if (!event) continue;
+    if (game && event.args.gameId !== game.gameId) continue;
     if (["DiscardPublished", "PowerResolved", "CardDrawn", "TurnSkipped"].includes(event.name)) { queenPairReady = false; pairCount = 0; pairTx = ""; if (event.name !== "PowerResolved") currentPeek = []; }
     if (event.name === "CardDrawn" && Number(event.args.seat) === viewerSeat) drawInstances.add(String(event.args.instanceId));
     if (event.name === "CardResampled" && Number(event.args.seat) === viewerSeat && Number(event.args.slot) === 255) drawInstances.add(String(event.args.newInstanceId));
