@@ -131,17 +131,3 @@ backend/    Solidity contracts, exported SDK/ABIs, Hardhat tests, scripts and de
 README.md   Project overview and submission entry point
 .gitignore  Local files, secrets and generated outputs
 ```
-
-## Status and limitations
-
-- Implemented: cinematic landing, independent practice/bots, wallet connection, mock-token setup/funding, live actions and powers, snaps/transfers, CABO, timeout/FHE recovery, chunked reveal, rankings and explicit winner claims.
-- Confirmed: frontend checks/build and existing Sepolia two-player finalization/claim. A new signed multiwallet frontend match, especially 3/4 players, remains a manual acceptance step before presenting it as fully demonstrated.
-- Testnet operations can take 5–60 seconds and require multiple wallet confirmations. Historical log access is required; range limits are handled, but a pruned RPC can prevent permission/claim reconstruction.
-- Known contract limitations include disclosure-cancellation confidentiality risk, repeated void-report pauses and a finite slot-index boundary. The interface does not expose the cancellation/void-report calls; this does not remove contract-level risks. See [security boundaries](backend/SECURITY.md).
-- The pinned SDK produces a known worker-chunk build warning. No independent audit, comprehensive live HCU/latency benchmark, mainnet readiness or real-money use is claimed.
-
-[Asset attribution and bundled font licenses](frontend/ASSETS.md) are preserved with the delivered artwork.
-
-## Submission
-
-Built for [Zama Developer Program Mainnet Season 5 — Confidential Gaming](https://www.zama.org/post/zama-developer-program-mainnet-season-5-confidential-gaming). The official criteria cover gameplay/UX, confidentiality, fairness, functionality, demo quality and code quality. Before submitting, replace the demo/video/X placeholders and record a complete Sepolia round. The required 3-minute pitch must feature a real person; AI-generated video or voice is not accepted.
