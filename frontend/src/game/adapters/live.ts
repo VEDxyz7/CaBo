@@ -48,7 +48,7 @@ export const LIVE_MIN_GAS_LIMITS = {
   callCabo: 500_000n,
   continueAfterSnapWindow: 500_000n,
   resolveTimeout: 1_500_000n,
-  resolveTimeoutFinalSnap: 5_700_000n,
+  resolveTimeoutFinalSnap: 9_000_000n,
   recoverPendingOperation: 1_500_000n,
   abandonGame: 500_000n,
   resolveFinalRevealChunk: 2_000_000n,

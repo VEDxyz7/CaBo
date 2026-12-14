@@ -55,3 +55,49 @@ Wallets' and ethers' raw `eth_estimateGas` values are frequently too low for FHE
 | `claimRefund` | — (reverted `WrongPhase` as expected) | — | 1,500,000 |
 
 Note: Local Hardhat FHEVM gas is significantly lower than Sepolia for FHE calls (`joinGame` ~0.55–0.61M locally vs 2.21M+ on Sepolia), so always apply the Sepolia minimums and `1.5x` buffer when submitting live transactions.
+
+## 3-4 player run (`sepolia:smoke3`)
+
+Exercises a full 3- or 4-player `preset: 2` (Demo) game end-to-end: token mint/wrap/1h-operator, `createGame`, `joinGame`, `confirmFunding`, `startGame`, `dealBatch` x N, `resolveStarter`, `markReady` x N, turn rotation across all N seats (`drawCard`, `replaceCard`, `discardCard`, power card, correct own snap), a deliberate opponent snap-transfer timeout (`resolveSnapTransferTimeout` from a non-involved seat after `deadline + 3s`), `callCabo`, final turns, `FINAL_SNAP` timeout, chunked `FINAL_REVEAL`, `claimPayout` for all rank-1 winners, and user-decrypted `cUSDTMock` balance conservation (`sum(deltas) === 0`).
+
+- **Commands (from `backend/`):**
+  - Check env & `>= 0.01` Sepolia ETH balances: `npm run sepolia:check-env`
+  - Run on Sepolia (`N=4` default): `npm run sepolia:smoke3` (or `SMOKE3_PLAYERS=3 npm run sepolia:smoke3`)
+  - Run locally against Hardhat node (`LOCAL=1`): `npm run sepolia:smoke3:local`
+- **Env vars:**
+  - `SEPOLIA_RPC_URL`
+  - `PRIVATE_KEY` (Player 1 / creator, seat 0)
+  - `PLAYER1_PRIVATE_KEY` (Player 2, seat 1)
+  - `PLAYER3_PRIVATE_KEY` (Player 3, seat 2)
+  - `PLAYER4_PRIVATE_KEY` (Player 4, seat 3; optional when `SMOKE3_PLAYERS=3`)
+  - `SMOKE3_PLAYERS` (`3` or `4`, default `4`)
+- **Expected duration:** ~15–20 s locally (`LOCAL=1`); ~8–15 minutes on Sepolia depending on block times, relayer latency, and the 30 s snap-transfer + 90 s final-snap waits.
+
+### Observed gas for `N=3` and `N=4`
+
+| Function | `N=3` Local (`LOCAL=1`) | `N=4` Local (`LOCAL=1`) | Sepolia |
+| --- | ---: | ---: | --- |
+| `createGame` | 145,397 | 145,397 | pending |
+| `joinGame` | 548,466 – 607,458 | 491,136 – 551,502 | pending |
+| `confirmFunding` | 94,412 – 94,424 | 94,412 – 94,424 | pending |
+| `startGame` | 117,029 | 122,576 | pending |
+| `dealBatch` (per seat) | 3,961,528 – 3,978,628 | 3,961,528 | pending |
+| `resolveDisclosure(dealBatch)` | 393,839 – 496,006 | 393,839 – 495,994 | pending |
+| `resolveStarter` | 122,537 | 122,537 | pending |
+| `markReady` | 67,732 – 81,252 | 67,732 – 86,498 | pending |
+| `drawCard` | 1,119,306 | 1,119,306 | pending |
+| `resolveDisclosure(draw)` | 161,771 – 178,883 | 161,783 – 178,871 | pending |
+| `discardCard` | 160,222 | 160,222 | pending |
+| `replaceCard` | 262,411 | 262,411 | pending |
+| `resolveDisclosure(replace)` | 140,089 | 140,113 | pending |
+| `peekOpponentCard` | 99,275 | 99,263 | pending |
+| `snap` (own / opponent) | 236,692 / 374,017 | 236,692 / 374,363 | pending |
+| `resolveDisclosure(snap)` | 149,454 – 152,644 | 149,466 – 152,656 | pending |
+| `resolveSnapTransferTimeout` | 146,917 | 146,277 | pending |
+| `resolveTimeout(normalSnap)` | 47,296 – 60,366 | 47,296 – 61,456 | pending |
+| `continueAfterSnapWindow` | 61,940 – 64,855 | 59,025 – 67,770 | pending |
+| `callCabo` | 78,205 | 83,991 | pending |
+| `resolveTimeout(finalSnap)` | 1,106,599 | 1,449,394 | pending |
+| `resolveFinalRevealChunk` (2 chunks) | 235,404 – 304,174 | 235,416 – 359,473 | pending |
+| `claimPayout` | 397,166 | 397,166 | pending |
+

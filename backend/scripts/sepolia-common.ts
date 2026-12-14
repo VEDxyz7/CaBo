@@ -49,11 +49,14 @@ export const MIN_GAS_LIMITS: Record<string, bigint> = {
   skipPower: 500_000n,
   snap: 2_500_000n,
   transferSnappedCard: 1_000_000n,
+  resolveSnapTransferTimeout: 1_500_000n,
   resolveTimeout: 1_500_000n,
+  resolveTimeoutFinalSnap: 5_700_000n,
   callCabo: 500_000n,
+  continueAfterSnapWindow: 500_000n,
   resolveFinalRevealChunk: 2_000_000n,
-  claimPayout: 1_500_000n,
-  claimRefund: 1_500_000n,
+  claimPayout: 2_000_000n,
+  claimRefund: 1_650_000n,
   abandonGame: 500_000n,
   deploy: 500_000n,
 };
@@ -358,6 +361,127 @@ export async function sendContractTx(
       estimateGas: () => contract[method].estimateGas(...args),
     },
   );
+}
+
+function isTransientRpcError(error: unknown): boolean {
+  const msg = error instanceof Error ? error.message : String(error);
+  return /Connect Timeout|TIMEOUT|NETWORK_ERROR|SERVER_ERROR|ECONNRESET|ETIMEDOUT|EAI_AGAIN|429|500|502|503|504|rate limit|temporarily unavailable/i.test(
+    msg,
+  );
+}
+
+export async function withTransientRetry<T>(
+  label: string,
+  fn: () => Promise<T>,
+  maxTries = 6,
+  baseDelayMs = 1500,
+): Promise<T> {
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= maxTries; attempt++) {
+    try {
+      return await fn();
+    } catch (error) {
+      lastError = error;
+      if (!isTransientRpcError(error) || attempt === maxTries) {
+        throw error;
+      }
+      const delayMs = baseDelayMs * (2 ** (attempt - 1));
+      console.log(JSON.stringify({
+        retry: label,
+        attempt,
+        maxTries,
+        delayMs,
+        error: sanitizeDiagnosticError(error),
+      }));
+      await new Promise((resolveDelay) => setTimeout(resolveDelay, delayMs));
+    }
+  }
+  throw lastError;
+}
+
+export async function sendRobustContractTx(
+  label: string,
+  contract: any,
+  method: string,
+  args: readonly unknown[] = [],
+  signerAddress?: string,
+  maxTries = 6,
+  baseDelayMs = 1500,
+): Promise<{ hash: string; gasUsed: bigint | null; gasLimit: bigint | null; status: number | null }> {
+  const runner = contract.runner as (Signer & { address?: string; getAddress?: () => Promise<string> }) | null;
+  const provider = (runner?.provider ?? ethers.provider) as Provider;
+  const resolvedAddress =
+    signerAddress ??
+    runner?.address ??
+    (typeof runner?.getAddress === "function" ? await runner.getAddress() : null);
+
+  const initialNonce = resolvedAddress
+    ? await provider.getTransactionCount(resolvedAddress, "latest")
+    : null;
+  let lastTxHash: string | null = null;
+  let lastError: unknown;
+
+  for (let attempt = 1; attempt <= maxTries; attempt++) {
+    if (attempt > 1 && resolvedAddress && initialNonce !== null) {
+      const latestNonce = await provider.getTransactionCount(resolvedAddress, "latest");
+      if (latestNonce > initialNonce) {
+        if (lastTxHash) {
+          const receipt = await provider.getTransactionReceipt(lastTxHash).catch(() => null);
+          const txRecord = await provider.getTransaction(lastTxHash).catch(() => null);
+          if (receipt && Number(receipt.status) === 1) {
+            console.log(JSON.stringify({
+              function: label,
+              txHash: lastTxHash,
+              recoveredByNonce: true,
+              nonce: initialNonce,
+              gasLimit: txRecord?.gasLimit?.toString() ?? null,
+              gasUsed: receipt.gasUsed?.toString() ?? null,
+              success: true,
+            }));
+            return {
+              hash: lastTxHash,
+              gasUsed: receipt.gasUsed ?? null,
+              gasLimit: txRecord?.gasLimit ?? null,
+              status: 1,
+            };
+          }
+        }
+        throw new Error(
+          `Nonce already advanced for ${resolvedAddress} (${initialNonce} -> ${latestNonce}) during ${label}; refusing to double-send`,
+        );
+      }
+    }
+
+    try {
+      return await printTx(
+        label,
+        (gasLimit) => contract[method](...args, gasLimit ? { gasLimit } : {}),
+        {
+          estimateGas: () => contract[method].estimateGas(...args),
+          provider,
+        },
+      );
+    } catch (error) {
+      lastError = error;
+      if (typeof error === "object" && error !== null && "hash" in error && typeof (error as { hash?: unknown }).hash === "string") {
+        lastTxHash = (error as { hash: string }).hash;
+      }
+      if (!isTransientRpcError(error) || attempt === maxTries) {
+        throw error;
+      }
+      const delayMs = baseDelayMs * (2 ** (attempt - 1));
+      console.log(JSON.stringify({
+        retryTx: label,
+        attempt,
+        maxTries,
+        delayMs,
+        initialNonce,
+        error: sanitizeDiagnosticError(error),
+      }));
+      await new Promise((resolveDelay) => setTimeout(resolveDelay, delayMs));
+    }
+  }
+  throw lastError;
 }
 
 const ERC7984_ARTIFACT_PATH = resolve(
