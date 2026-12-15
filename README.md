@@ -2,9 +2,8 @@
 
 A confidential multiplayer card game of memory, deduction and misdirection, built with Zama FHE on Ethereum Sepolia. Two to four players try to finish with the lowest card total while most cards remain hidden—even from their owners.
 
-- **Demo website:** TODO — add public URL
-- **3-minute pitch:** TODO — add real-person video URL
-- **Project introduction:** TODO — add X post URL
+- **Website link:** https://cabo-alpha.vercel.app/
+- **Project introduction:** https://x.com/parikh_u58223/status/2132659865806094370?a=cbMAr6VtIJecpZYawcw&s=20
 
 ## How to play
 
